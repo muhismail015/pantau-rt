@@ -19,7 +19,7 @@ Workflow-nya ada di [.github/workflows/ci-cd.yml](../.github/workflows/ci-cd.yml
 
 ## 1. Siapkan service Compose di Dokploy
 
-Panel: `http://192.168.100.121:3000` (LAN) atau `https://dokploy.mismail.my.id`.
+Panel: `http://192.168.100.127:3000` (LAN) atau `https://dokploy.mismail.my.id`.
 
 1. Project **CCTV-Pantau → production → Create Service → Compose**. Beri nama, misalnya `pantau-rt`.
 2. Tab **General → Provider**:
@@ -57,7 +57,7 @@ Repo `pantau-rt` → **Settings → Environments → New environment** bernama `
 
 Kenapa lewat environment `production`, bukan secret repo biasa: di halaman environment itu kamu bisa membatasi deploy hanya dari branch `main` (**Deployment branches → Selected branches → main**), dan bisa menambah **Required reviewers** kalau ingin menyetujui tiap deploy secara manual.
 
-GitHub Actions berjalan di internet, jadi Dokploy harus terjangkau dari luar. Alamat LAN `192.168.100.121:3000` tidak bisa dipakai di sini.
+GitHub Actions berjalan di internet, jadi Dokploy harus terjangkau dari luar. Alamat LAN `192.168.100.127:3000` tidak bisa dipakai di sini.
 
 ### d. Kalau panel Dokploy dilindungi Cloudflare Access
 
@@ -78,10 +78,11 @@ Isi tab **Environment** service Compose. Dokploy menulisnya ke file `.env` di se
 | `PANTAU_INTERNAL_SECRET` | String acak panjang. Boleh sama dengan yang di `server/.env` lokal | ya |
 | `PANTAU_MAP_CENTER` | `lat,lng,zoom` pusat peta, atau kosong | tidak |
 | `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_AUTH_DOMAIN`, `FIREBASE_WEB_PROJECT_ID`, `FIREBASE_WEB_APP_ID` | Sama dengan lokal | tidak (ikut ke browser) |
+| `TURNSTILE_SITE_KEY` | Site key widget Cloudflare Turnstile untuk form login akun. Kosong = tanpa Turnstile | tidak (ikut ke browser) |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Isi file kunci service account dalam **satu baris** | ya |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Token tunnel yang mengarahkan `pantau.mismail.my.id` ke `http://web:8080` | ya |
 | `LOCAL_PORT` | `8088` (pintu LAN, kualitas Utama dan WebRTC). Ganti kalau port itu sudah dipakai di server | tidak |
-| `WEBRTC_HOSTS` | `192.168.100.121` (IP LAN server Dokploy). Tambahkan IP NetBird server bila ada, dipisah koma | tidak |
+| `WEBRTC_HOSTS` | `192.168.100.127` (IP LAN server Dokploy). Tambahkan IP NetBird server bila ada, dipisah koma | tidak |
 | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | Sama dengan lokal | ya |
 | `CAM1_*` … `CAM5_*` | Hanya dibaca saat `cameras.json` belum ada. **Tidak perlu** bila volume data lama dipindahkan | ya (berisi sandi RTSP) |
 

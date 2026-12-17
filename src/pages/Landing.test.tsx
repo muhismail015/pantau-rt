@@ -10,6 +10,8 @@ const getConfig = vi.fn<() => Promise<AppConfig>>()
 const signIn = vi.fn()
 const signOut = vi.fn(async () => {})
 vi.mock('../lib/api', () => ({ getConfig: () => getConfig() }))
+const loadTurnstile = vi.fn()
+vi.mock('../lib/turnstile', () => ({ loadTurnstile: () => loadTurnstile() }))
 vi.mock('../lib/auth', async (orig) => ({
   ...(await orig<typeof import('../lib/auth')>()),
   signIn: (...a: unknown[]) => signIn(...a),
@@ -60,6 +62,16 @@ describe('Landing', () => {
     renderLanding()
     expect(await screen.findByText('Belum tersedia')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Masuk dengan akun' })).toBeDisabled()
+  })
+
+  it('site key Turnstile dari server dipakai form login', async () => {
+    const render = vi.fn(() => 'w1')
+    loadTurnstile.mockResolvedValue({ render, reset: vi.fn(), remove: vi.fn() })
+    getConfig.mockResolvedValue({ ...base, turnstileSiteKey: '0xKUNCI' })
+    renderLanding()
+    await userEvent.click(await screen.findByRole('button', { name: 'Masuk dengan akun' }))
+    await vi.waitFor(() => expect(render).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ sitekey: '0xKUNCI' })))
+    expect(screen.getByRole('button', { name: 'Masuk' })).toBeDisabled()
   })
 
   it('form login terbuka di tempat dan masuk ke dashboard', async () => {

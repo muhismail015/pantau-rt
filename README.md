@@ -90,7 +90,7 @@ cd server/api
 
 ## Deploy ke Dokploy
 
-Server Dokploy ada di rumah (192.168.100.121, satu jaringan dengan kamera), jadi MediaMTX bisa menarik RTSP langsung.
+Server Dokploy ada di rumah (192.168.100.127, satu jaringan dengan kamera), jadi MediaMTX bisa menarik RTSP langsung.
 
 1. Push repo ini (private) ke GitHub. Rahasia tidak ikut: `server/.env`, `server/secrets/`, dan volume data ada di `.gitignore`.
 2. Di Dokploy: **Create Service → Compose**, provider GitHub, branch `main`, **Compose Path** `./server/docker-compose.yml`.

@@ -268,3 +268,13 @@ def test_config_includes_timezone(client):
 def test_app_has_recordings_state(client):
     assert client.app.state.catalog.count() == 0
     assert client.app.state.scanner.status.state == "disconnected"
+
+
+def test_config_turnstile_site_key_only_when_login_enabled(tmp_path):
+    s = Settings.from_env({**WEB_ENV, "TURNSTILE_SITE_KEY": " 0x4AAAAkunci "})
+    s.data_dir = tmp_path
+    with TestClient(create_app(s, env=ENV, start_background=False, firebase=_fb())) as c:
+        assert c.get("/api/config").json()["turnstileSiteKey"] == "0x4AAAAkunci"
+    with TestClient(create_app(s, env=ENV, start_background=False)) as c:
+        assert c.get("/api/config").json()["turnstileSiteKey"] is None
+    assert Settings.from_env({"TURNSTILE_SITE_KEY": "  "}).turnstile_site_key is None

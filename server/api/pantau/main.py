@@ -92,6 +92,7 @@ class Settings:
     internal_secret: str | None = None  # kunci akun ffmpeg internal (PANTAU_INTERNAL_SECRET)
     map_center: tuple[float, float, int] = DEFAULT_MAP_CENTER
     firebase_web: dict[str, str] | None = None  # konfigurasi web Firebase (bukan rahasia)
+    turnstile_site_key: str | None = None  # site key Cloudflare Turnstile untuk form login (bukan rahasia)
     telegram_api_id: int | None = None
     telegram_api_hash: str | None = field(default=None, repr=False)  # rahasia
     timezone: str = DEFAULT_TIMEZONE
@@ -109,6 +110,7 @@ class Settings:
             s.map_center = _parse_map_center(env["PANTAU_MAP_CENTER"])
         web = {key: (env.get(var) or "").strip() for key, var in _FIREBASE_WEB_ENV.items()}
         s.firebase_web = web if all(web.values()) else None
+        s.turnstile_site_key = (env.get("TURNSTILE_SITE_KEY") or "").strip() or None
         raw_id = (env.get("TELEGRAM_API_ID") or "").strip()
         if raw_id.isdigit():
             s.telegram_api_id = int(raw_id)
@@ -252,6 +254,7 @@ def create_app(
             "entry": _entry(request),
             "map": {"lat": lat, "lng": lng, "zoom": zoom},
             "firebase": settings.firebase_web if identity.enabled else None,
+            "turnstileSiteKey": settings.turnstile_site_key if identity.enabled else None,
             "viewer": {"username": viewer.username, "role": viewer.role} if viewer else None,
             "timezone": settings.timezone,
         }

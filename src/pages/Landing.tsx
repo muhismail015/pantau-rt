@@ -102,7 +102,7 @@ export default function Landing() {
               </button>
             </>
           ) : loginOpen ? (
-            <LoginForm onSuccess={() => navigate('/app')} onCancel={closeLogin} />
+            <LoginForm onSuccess={() => navigate('/app')} onCancel={closeLogin} turnstileSiteKey={config?.turnstileSiteKey} />
           ) : (
             <>
               <Link

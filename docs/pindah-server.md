@@ -73,6 +73,46 @@ Jalankan dari folder `server`.
   ```
   Lalu hapus `server/.env`, `server/secrets/`, dan `pantau-data.tgz` dari PC lama dan flashdisk.
 
+## Pindah ke server Dokploy (192.168.100.127)
+
+Di Dokploy, kode dan rahasia tidak perlu disalin: kode ditarik dari GitHub dan rahasia diisi di tab Environment (lihat [ci-cd.md](ci-cd.md)). Yang dipindah hanya volume data.
+
+### 1. Di PC lama (PowerShell, dari folder `server`)
+
+```
+docker compose -p pantau stop
+docker run --rm -v pantau_pantau-data:/data alpine rm -rf /data/recordings-cache
+docker run --rm -v pantau_pantau-data:/data -v "${PWD}:/backup" alpine tar czf /backup/pantau-data.tgz -C /data .
+scp pantau-data.tgz <user-ssh>@192.168.100.127:/tmp/
+```
+
+Baris kedua membuang cache video (bisa sampai 2 GB); nanti terisi lagi sendiri. `scp` sudah ada di Windows 10/11 dan berjalan lewat LAN, jadi file tidak lewat internet.
+
+### 2. Di Dokploy
+
+Deploy service Compose sekali sampai jalan (ini membuat volume kosongnya), lalu klik **Stop**.
+
+### 3. Di server (SSH ke 192.168.100.127)
+
+```
+docker volume ls | grep pantau-data
+```
+
+Nama volumenya berawalan nama aplikasi Dokploy, misalnya `pantau-rt-a1b2c3_pantau-data`. Pakai nama itu di perintah berikut:
+
+```
+docker run --rm -v <nama-volume>:/data -v /tmp:/backup alpine sh -c "rm -rf /data/* && tar xzf /backup/pantau-data.tgz -C /data"
+rm /tmp/pantau-data.tgz
+```
+
+Perintah pertama mengganti isi volume baru dengan data lama; pemilik file (pengguna `pantau` di container) ikut terbawa. Perintah kedua menghapus salinan backup, karena isinya termasuk sesi Telegram.
+
+### 4. Nyalakan lagi
+
+Klik **Deploy** di Dokploy. Di log container `api` harus muncul `Tersambung ke grup Telegram`, dan kamera di Kelola sama seperti di PC lama.
+
+Biarkan stack di PC lama tetap mati. Satu sesi Telegram yang dipakai dua mesin sekaligus bisa diputus Telegram, dan login ulang butuh kode dari aplikasi Telegram.
+
 ## Kalau backup volume hilang
 
 Pantau tetap bisa dipulihkan, hanya lebih lama:

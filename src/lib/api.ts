@@ -32,6 +32,8 @@ export type AppConfig = {
   entry: Entry
   map: { lat: number; lng: number; zoom: number }
   firebase: FirebaseWebConfig | null
+  /** Site key Cloudflare Turnstile untuk form login; kosong = tanpa pemeriksaan. */
+  turnstileSiteKey?: string | null
   viewer: { username: string; role: Role } | null
   /** Zona waktu server untuk batas hari rekaman, misalnya Asia/Jakarta. */
   timezone: string
