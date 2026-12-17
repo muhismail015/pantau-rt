@@ -97,7 +97,7 @@ Server Dokploy ada di rumah (192.168.100.121, satu jaringan dengan kamera), jadi
 3. Tab **Environment**: isi sama seperti `server/.env`. Kunci Firebase masuk lewat `FIREBASE_SERVICE_ACCOUNT_JSON` (isi file JSON dalam satu baris), karena folder `secrets/` di server kosong.
 4. Jangan isi tab **Domains**. Akses publik lewat container `cloudflared`; di Cloudflare, `pantau.mismail.my.id` diarahkan ke `http://web:8080`.
 5. Pindahkan volume data dari mesin lama (lihat [pindah-server](docs/pindah-server.md)) supaya sesi Telegram, katalog rekaman, dan pengaturan kamera ikut. Di Dokploy nama volumenya berawalan nama aplikasi Dokploy, bukan `pantau_`: cek dengan `docker volume ls | grep pantau-data` setelah deploy pertama, lalu pulihkan ke volume itu saat stack berhenti. Matikan stack lama setelah server baru jalan: satu sesi Telegram di dua mesin bisa diputus Telegram.
-6. Nyalakan **Autodeploy** di tab General: setiap push ke `main` otomatis membangun dan men-deploy ulang.
+6. Deploy otomatis lewat GitHub Actions: setiap push ke `main` dites dulu, baru Dokploy diminta men-deploy. **Autodeploy** Dokploy dibiarkan mati. Cara setup, secret, dan daftar environment lengkap ada di [docs/ci-cd.md](docs/ci-cd.md).
 
 ## Panduan lain
 
