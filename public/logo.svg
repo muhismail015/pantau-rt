@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 64" role="img" aria-label="Pantau RT">
+  <path d="M5 30 L32 9 L59 30 L52 30 L32 15.5 L12 30 Z" fill="#B4532A"/>
+  <rect x="13" y="27" width="38" height="24" rx="6" fill="#2F4A3A"/>
+  <circle cx="32" cy="39" r="8.5" fill="#F2A93B"/>
+  <circle cx="32" cy="39" r="3.6" fill="#2F4A3A"/>
+  <circle cx="34.6" cy="36.4" r="1.3" fill="#F4EFE6"/>
+  <text x="72" y="47" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="36" font-weight="800" letter-spacing="-0.5" fill="#2F4A3A">Pantau <tspan fill="#B4532A">RT</tspan></text>
+</svg>

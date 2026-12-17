@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+/*
+ * Token Pantau (design.md §8).
+ * Halaman awal: kapur, terakota, hijau tua (dinding kapur, genteng, kusen musholla).
+ * Dashboard: biru malam. Aksen tunggal: kuning lampu jalan, hanya untuk live/aktif/fokus.
+ */
+@theme {
+  --color-kapur: #f4efe6;
+  --color-kapur-gelap: #e6dccb;
+  --color-terakota: #b4532a;
+  --color-terakota-tua: #8f3f1d;
+  --color-hijau: #2f4a3a;
+  --color-tanah: #3b2f26;
+  --color-tanah-redup: #6b5d52;
+  --color-malam: #121820;
+  --color-permukaan: #1b2430;
+  --color-garis: #2c3846;
+  --color-teks: #e8e4da;
+  --color-teks-redup: #a9b1bb;
+  --color-lampu: #f2a93b;
+  --color-bahaya: #f08a7a;
+
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-osd: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select,
+  label[for],
+  [role='button'],
+  [role='tab'],
+  [role='switch'] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-lampu);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Bilah tak tentu di bawah pemutar saat media masih diambil dari Telegram. */
+@keyframes geser {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}

@@ -1,0 +1,224 @@
+"""API rekaman: daftar kejadian per kamera dan tanggal, ringkasan, media, dan status pemindai."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+
+from pantau.access import can_view
+from pantau.cameras import Camera, CameraStore
+from pantau.catalog import Catalog, Record
+from pantau.events import FETCH_MARGIN_S, Event, day_bounds, events_for_day, pair_events
+from pantau.guards import admin_dependency
+from pantau.identity import AuthFailure, Identity, Viewer
+from pantau.media import MediaCache, MediaFetchError, Variant
+from pantau.scanner import Scanner
+from pantau.signing import sign_recording, verify_recording
+
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_MEDIA_TYPES = {"photo": "image/jpeg", "video": "video/mp4"}
+LATEST_COUNT = 5
+WEEK_DAYS = 7
+DAYS_CACHE_MAX = 256
+
+
+def _iso(ts: float | None) -> str | None:
+    return datetime.fromtimestamp(ts, UTC).isoformat() if ts is not None else None
+
+
+def _not_found() -> JSONResponse:
+    return JSONResponse({"detail": "tidak ditemukan"}, status_code=404)
+
+
+def _parse_day(raw: str) -> date | None:
+    if not _DATE_RE.match(raw):
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
+_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+def _parse_month(raw: str) -> date | None:
+    if not _MONTH_RE.match(raw) or not 1970 <= int(raw[:4]) <= 9000:
+        return None
+    return date.fromisoformat(f"{raw}-01")
+
+
+def recordings_router(
+    identity: Identity,
+    store: CameraStore,
+    catalog: Catalog,
+    scanner: Scanner,
+    cache: MediaCache,
+    secret: str | None,
+    tz: ZoneInfo,
+    clock: Callable[[], float],
+) -> APIRouter:
+    router = APIRouter()
+
+    def viewer_of(request: Request) -> Viewer | None:
+        try:
+            return identity.viewer_from_header(request.headers.get("authorization"))
+        except AuthFailure as e:
+            raise HTTPException(e.status, e.message) from None
+
+    def by_topic() -> dict[int, Camera]:
+        return {c.telegram_topic: c for c in store.all() if c.telegram_topic is not None}
+
+    def media_url(camera_id: str, rec: Record | None, variant: Variant) -> str | None:
+        chat_id = scanner.chat_id
+        if rec is None or not secret or chat_id is None:
+            return None
+        signed = sign_recording(chat_id, camera_id, rec.message_id, secret, clock())
+        return f"/api/recordings/media/{rec.message_id}?v={variant}&{signed}"
+
+    def event_json(e: Event) -> dict[str, Any]:
+        return {
+            "at": _iso(e.at),
+            "label": e.label,
+            "photo": media_url(e.camera_id, e.photo, "full"),
+            "thumb": media_url(e.camera_id, e.photo, "thumb"),
+            "video": media_url(e.camera_id, e.video, "full"),
+            "duration": e.video.duration if e.video else None,
+        }
+
+    def scan_json() -> dict[str, Any]:
+        return {"state": scanner.status.state, "backfillDone": catalog.get_state("backfill_done") == "1"}
+
+    @router.get("/api/recordings")
+    def list_recordings(request: Request, camera: str = "", date: str = "") -> Any:  # noqa: A002
+        viewer = viewer_of(request)
+        cam = store.get(camera)
+        if cam is None or not can_view(viewer, cam, "sub"):
+            return JSONResponse({"detail": "Kamera tidak ditemukan"}, status_code=404)
+        day = _parse_day(date)
+        if day is None:
+            return JSONResponse({"detail": "Tanggal tidak valid"}, status_code=422)
+        body: dict[str, Any] = {"camera": cam.id, "date": day.isoformat(), "mapped": cam.telegram_topic is not None,
+                                "scan": scan_json(), "events": []}
+        if cam.telegram_topic is not None:
+            start, end = day_bounds(day, tz)
+            records = catalog.in_range([cam.telegram_topic], start - FETCH_MARGIN_S, end + FETCH_MARGIN_S)
+            body["events"] = [event_json(e) for e in events_for_day(cam.id, records, day, tz)]
+        return body
+
+    @router.get("/api/recordings/summary")
+    def summary(request: Request) -> Any:
+        viewer = viewer_of(request)
+        empty = {"connected": False, "today": 0, "week": 0, "latest": []}
+        if scanner.chat_id is None:
+            return empty
+        visible = {c.telegram_topic: c for c in store.all() if c.telegram_topic is not None and can_view(viewer, c, "sub")}
+        today = datetime.fromtimestamp(clock(), tz).date()
+        today_start, end = day_bounds(today, tz)
+        week_start, _ = day_bounds(today - timedelta(days=WEEK_DAYS - 1), tz)
+        records = catalog.in_range(list(visible), week_start - FETCH_MARGIN_S, end + FETCH_MARGIN_S)
+        today_count = week_count = 0
+        for topic, cam in visible.items():
+            for e in pair_events(cam.id, [r for r in records if r.topic_id == topic]):
+                if week_start <= e.at < end:
+                    week_count += 1
+                    today_count += e.at >= today_start
+        latest = []
+        for rec in catalog.latest(list(visible), "photo", LATEST_COUNT):
+            cam = visible[rec.topic_id]  # type: ignore[index]
+            latest.append({
+                "cameraId": cam.id,
+                "cameraName": cam.name,
+                "at": _iso(rec.taken_at),
+                "label": rec.label,
+                "thumb": media_url(cam.id, rec, "thumb"),
+                "date": datetime.fromtimestamp(rec.taken_at, tz).date().isoformat(),
+            })
+        return {"connected": True, "today": today_count, "week": week_count, "latest": latest}
+
+    days_cache: dict[tuple[str, int, str, int], list[str]] = {}
+
+    @router.get("/api/recordings/days")
+    def days_with_events(request: Request, camera: str = "", month: str = "") -> Any:
+        viewer = viewer_of(request)
+        cam = store.get(camera)
+        if cam is None or not can_view(viewer, cam, "sub"):
+            return JSONResponse({"detail": "Kamera tidak ditemukan"}, status_code=404)
+        first = _parse_month(month)
+        if first is None:
+            return JSONResponse({"detail": "Bulan tidak valid"}, status_code=422)
+        if cam.telegram_topic is None:
+            return {"camera": cam.id, "month": month, "days": []}
+        # Memasangkan sebulan rekaman memakan ~1 dtk CPU; hasilnya hanya berubah bila katalog berubah.
+        key = (cam.id, cam.telegram_topic, month, catalog.revision)
+        days = days_cache.get(key)
+        if days is None:
+            following = (first + timedelta(days=32)).replace(day=1)
+            start, _ = day_bounds(first, tz)
+            end, _ = day_bounds(following, tz)
+            records = catalog.in_range([cam.telegram_topic], start - FETCH_MARGIN_S, end + FETCH_MARGIN_S)
+            found = {datetime.fromtimestamp(e.at, tz).date().isoformat() for e in pair_events(cam.id, records) if start <= e.at < end}
+            days = sorted(found)
+            if len(days_cache) >= DAYS_CACHE_MAX:
+                days_cache.clear()
+            days_cache[key] = days
+        return {"camera": cam.id, "month": month, "days": days}
+
+    @router.get("/api/recordings/media/{message_id}")
+    async def media(message_id: int, v: str = "full", c: str = "", exp: str = "", sig: str = "") -> Response:
+        chat_id = scanner.chat_id
+        if not secret or chat_id is None or not verify_recording(chat_id, c, message_id, exp, sig, secret, clock()):
+            return _not_found()
+        rec = catalog.get(message_id)
+        owner = by_topic().get(rec.topic_id) if rec is not None and rec.topic_id is not None else None
+        if rec is None or owner is None or owner.id != c:
+            return _not_found()
+        variant: Variant = "thumb" if v == "thumb" and rec.kind == "photo" else "full"
+        source = scanner.source
+        if source is None and not (cache.root / f"{message_id}-{variant}").is_file():
+            return JSONResponse({"detail": "Telegram belum tersambung"}, status_code=503)
+
+        async def fetch(mid: int, var: Variant, dest: Any) -> None:
+            if source is None:
+                raise ConnectionError("Telegram belum tersambung")
+            await source.download(mid, var, dest)
+
+        try:
+            path = await cache.path(message_id, variant, fetch)
+        except MediaFetchError:
+            return JSONResponse({"detail": "Gagal mengambil dari Telegram, coba lagi"}, status_code=502)
+        return FileResponse(path, media_type=_MEDIA_TYPES[rec.kind], headers={"Cache-Control": "private, max-age=3600"})
+
+    @router.get("/api/admin/recordings", dependencies=[Depends(admin_dependency(identity))])
+    def admin_status() -> dict[str, Any]:
+        counts = catalog.topic_counts()
+        cameras = by_topic()
+        ids = sorted(set(scanner.topics) | {t for t in counts if t is not None})
+        topics = [
+            {
+                "id": t,
+                "title": scanner.topics.get(t) or f"Topik {t}",
+                "cameraId": cameras[t].id if t in cameras else None,
+                "cameraName": cameras[t].name if t in cameras else None,
+                "count": counts.get(t, 0),
+            }
+            for t in ids
+        ]
+        return {
+            "state": scanner.status.state,
+            "message": scanner.status.message,
+            "group": catalog.get_state("chat_title"),
+            "count": catalog.count(),
+            "oldest": _iso(catalog.oldest_taken_at()),
+            "backfillDone": catalog.get_state("backfill_done") == "1",
+            "skippedNonBot": int(catalog.get_state("skipped_non_bot") or 0),
+            "topics": topics,
+        }
+
+    return router

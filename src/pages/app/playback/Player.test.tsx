@@ -1,0 +1,113 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { RecordingEvent } from '../../../lib/recordings'
+import { Player } from './Player'
+
+const photo: RecordingEvent = {
+  at: '2026-12-17T02:00:05+00:00', label: 'person', photo: '/p/1', thumb: '/t/1', video: null, duration: null,
+}
+const video: RecordingEvent = { ...photo, video: '/v/2', duration: 4 }
+
+function setup(event: RecordingEvent, playing = true, mediaError = vi.fn().mockResolvedValue(false)) {
+  const props = {
+    event,
+    cameraName: 'Musholla depan',
+    tz: 'Asia/Jakarta',
+    playing,
+    hasPrev: true,
+    hasNext: true,
+    onTogglePlay: vi.fn(),
+    onPlayingChange: vi.fn(),
+    onPrev: vi.fn(),
+    onNext: vi.fn(),
+    onEnded: vi.fn(),
+    onMediaError: mediaError,
+  }
+  const view = render(<Player {...props} />)
+  return { ...props, view }
+}
+
+afterEach(() => vi.useRealTimers())
+
+describe('Player', () => {
+  it('foto tanpa video tampil 3 detik lalu lanjut', () => {
+    vi.useFakeTimers()
+    const { onEnded, view } = setup(photo)
+    act(() => vi.advanceTimersByTime(5000))
+    expect(onEnded).not.toHaveBeenCalled() // hitungan mulai setelah foto tampil
+    fireEvent.load(view.container.querySelector('img')!)
+    act(() => vi.advanceTimersByTime(2999))
+    expect(onEnded).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(onEnded).toHaveBeenCalledTimes(1)
+  })
+
+  it('foto tidak lanjut saat dijeda', () => {
+    vi.useFakeTimers()
+    const { onEnded, view } = setup(photo, false)
+    fireEvent.load(view.container.querySelector('img')!)
+    act(() => vi.advanceTimersByTime(5000))
+    expect(onEnded).not.toHaveBeenCalled()
+  })
+
+  it('video yang belum diputar menampilkan poster tanpa status memuat', () => {
+    setup(video, false)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('video yang sedang diputar menampilkan status memuat sampai siap', () => {
+    const { view } = setup(video, true)
+    expect(screen.getByRole('status')).toHaveTextContent('Mengambil video dari Telegram')
+    fireEvent.canPlay(view.container.querySelector('video')!)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('video selesai memanggil onEnded', () => {
+    const { onEnded, view } = setup(video)
+    fireEvent.ended(view.container.querySelector('video')!)
+    expect(onEnded).toHaveBeenCalledTimes(1)
+  })
+
+  it('video gagal: minta URL baru dulu, lalu tampilkan galat dengan Lewati', async () => {
+    const mediaError = vi.fn().mockResolvedValue(false)
+    const { onNext, view } = setup(video, true, mediaError)
+    await act(async () => {
+      fireEvent.error(view.container.querySelector('video')!)
+    })
+    expect(mediaError).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('Video gagal diambil dari Telegram.')
+    fireEvent.click(screen.getByRole('button', { name: 'Lewati' }))
+    expect(onNext).toHaveBeenCalled()
+  })
+
+  it('jeda/putar lewat kontrol bawaan video ikut menyinkronkan tombol', () => {
+    const { onPlayingChange, view } = setup(video)
+    const el = view.container.querySelector('video')!
+    fireEvent.pause(el)
+    expect(onPlayingChange).toHaveBeenLastCalledWith(false)
+    fireEvent.play(el)
+    expect(onPlayingChange).toHaveBeenLastCalledWith(true)
+  })
+
+  it('tombol kendali memanggil callback', () => {
+    const { onPrev, onNext, onTogglePlay } = setup(video)
+    fireEvent.click(screen.getByRole('button', { name: 'Kejadian sebelumnya' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Jeda' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kejadian berikutnya' }))
+    expect([onPrev, onTogglePlay, onNext].map((f) => f.mock.calls.length)).toEqual([1, 1, 1])
+  })
+})
+
+describe('Player autoplay', () => {
+  it('bila peramban menolak autoplay bersuara, video diputar tanpa suara', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValueOnce(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }))
+      .mockResolvedValue(undefined)
+    const { view } = setup(video)
+    const el = view.container.querySelector('video')!
+    await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(2))
+    expect(el.muted).toBe(true)
+    play.mockRestore()
+  })
+})

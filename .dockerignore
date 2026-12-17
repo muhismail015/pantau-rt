@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.superpowers
+.claude
+docs
+**/.env
+server/.env
+server/data
+server/api/.venv
+**/__pycache__
+**/.pytest_cache
+server/secrets

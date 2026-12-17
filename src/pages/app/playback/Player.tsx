@@ -1,0 +1,209 @@
+import { Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
+import { useEffect, useRef, useState } from 'react'
+import { OsdLabel } from '../../../components/OsdLabel'
+import { labelText, timeIn, type RecordingEvent } from '../../../lib/recordings'
+
+export const PHOTO_MS = 3000
+
+type Props = {
+  event: RecordingEvent | null
+  cameraName: string
+  tz: string
+  playing: boolean
+  hasPrev: boolean
+  hasNext: boolean
+  onTogglePlay: () => void
+  /** Jeda/putar lewat kontrol bawaan video, supaya tombol Pantau ikut sinkron. */
+  onPlayingChange: (playing: boolean) => void
+  onPrev: () => void
+  onNext: () => void
+  onEnded: () => void
+  /** Dipanggil sekali per kejadian saat media gagal (biasanya URL kedaluwarsa). True bila URL baru tersedia. */
+  onMediaError: () => Promise<boolean>
+}
+
+const ctrl =
+  'inline-flex size-11 cursor-pointer items-center justify-center rounded-md border border-garis text-teks hover:border-lampu hover:text-lampu active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-garis disabled:hover:text-teks'
+
+type StageProps = {
+  event: RecordingEvent
+  cameraName: string
+  playing: boolean
+  onEnded: () => void
+  onError: () => void
+  onPlayingChange: (playing: boolean) => void
+}
+
+/** Satu media; dipasang ulang (key) tiap kejadian, URL, atau percobaan berganti sehingga statusnya mulai bersih. */
+function Stage({ event, cameraName, playing, onEnded, onError, onPlayingChange }: StageProps) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [loading, setLoading] = useState(true)
+  const isVideo = Boolean(event.video)
+
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v) return
+    try {
+      if (!playing) v.pause()
+      else
+        void v.play()?.catch((err: unknown) => {
+          // Peramban menolak autoplay bersuara: putar tanpa suara agar lanjut otomatis tidak berhenti.
+          if (err instanceof Error && err.name === 'NotAllowedError') {
+            v.muted = true
+            void v.play()?.catch(() => {})
+          }
+        })
+    } catch {
+      // jsdom tidak mengimplementasikan pemutaran media
+    }
+  }, [playing])
+
+  useEffect(() => {
+    if (isVideo || !playing || loading) return
+    const t = setTimeout(onEnded, PHOTO_MS)
+    return () => clearTimeout(t)
+  }, [isVideo, playing, loading, onEnded])
+
+  return (
+    <>
+      {isVideo ? (
+        <video
+          ref={videoRef}
+          src={event.video!}
+          poster={event.thumb ?? undefined}
+          autoPlay={playing}
+          // Belum diputar: cukup metadata, jangan unduh klip penuh (berat di data seluler).
+          preload={playing ? 'auto' : 'metadata'}
+          controls
+          playsInline
+          width={1280}
+          height={720}
+          onCanPlay={() => setLoading(false)}
+          onEnded={onEnded}
+          onPlay={() => onPlayingChange(true)}
+          // Peramban juga memicu pause saat klip selesai; itu bukan jeda dari pengguna.
+          onPause={(e) => !e.currentTarget.ended && onPlayingChange(false)}
+          onError={onError}
+          className="h-full w-full"
+        />
+      ) : (
+        <img
+          src={event.photo ?? ''}
+          alt={`Foto ${cameraName} ${labelText(event.label)}`}
+          width={1280}
+          height={720}
+          fetchPriority="high"
+          onLoad={() => setLoading(false)}
+          onError={onError}
+          className="h-full w-full object-contain"
+        />
+      )}
+      {/* Video yang belum diputar hanya memuat metadata, jadi canplay bisa tak pernah datang: tampilkan posternya saja. */}
+      {loading && (playing || !isVideo) && (
+        <div role="status" className="pointer-events-none absolute inset-0">
+          <span className="sr-only">{isVideo ? 'Mengambil video dari Telegram' : 'Mengambil foto'}</span>
+          <span data-skeleton aria-hidden="true" className="absolute inset-0 animate-pulse bg-permukaan/60 motion-reduce:animate-none" />
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-black/40">
+            <span className="block h-full w-1/3 animate-[geser_1.2s_ease-in-out_infinite] bg-lampu motion-reduce:animate-none" />
+          </span>
+        </div>
+      )}
+    </>
+  )
+}
+
+export function Player(props: Props) {
+  const { event, cameraName, tz, playing, hasPrev, hasNext, onTogglePlay, onPlayingChange, onPrev, onNext, onEnded, onMediaError } = props
+  const [attempt, setAttempt] = useState(0)
+  const [refreshedFor, setRefreshedFor] = useState<string | null>(null)
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const src = event ? (event.video ?? event.photo ?? '') : ''
+
+  async function handleError() {
+    if (!event) return
+    if (refreshedFor !== event.at) {
+      setRefreshedFor(event.at)
+      if (await onMediaError()) return
+    }
+    setFailedSrc(src)
+  }
+
+  if (!event) {
+    return (
+      <div className="flex aspect-video items-center justify-center rounded-md border border-garis bg-black text-sm text-teks-redup">
+        Pilih kejadian di garis waktu atau daftar.
+      </div>
+    )
+  }
+
+  const failed = failedSrc === src
+  const time = timeIn(event.at, tz)
+
+  return (
+    <div className="space-y-2">
+      <div className="relative aspect-video w-full overflow-hidden rounded-md bg-black">
+        <Stage
+          key={`${src}|${attempt}`}
+          event={event}
+          cameraName={cameraName}
+          playing={playing && !failed}
+          onEnded={onEnded}
+          onError={handleError}
+          onPlayingChange={onPlayingChange}
+        />
+        <div className="pointer-events-none absolute right-2 top-2 max-w-[calc(100%-1rem)]">
+          <OsdLabel name={cameraName} time={new Date(event.at)} />
+        </div>
+        {failed && (
+          <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 px-4 text-center">
+            <p className="text-base font-semibold text-white">
+              {event.video ? 'Video gagal diambil dari Telegram.' : 'Foto gagal diambil dari Telegram.'}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFailedSrc(null)
+                  setAttempt((n) => n + 1)
+                }}
+                className="min-h-11 cursor-pointer rounded-md border border-garis px-4 text-sm font-semibold text-teks hover:border-lampu hover:text-lampu"
+              >
+                Coba lagi
+              </button>
+              <button
+                type="button"
+                onClick={onNext}
+                disabled={!hasNext}
+                className="min-h-11 cursor-pointer rounded-md border border-garis px-4 text-sm font-semibold text-teks hover:border-lampu hover:text-lampu disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Lewati
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex gap-2">
+          <button type="button" aria-label="Kejadian sebelumnya" disabled={!hasPrev} onClick={onPrev} className={ctrl}>
+            <SkipBack size={18} weight="fill" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={playing ? 'Jeda' : 'Putar'}
+            onClick={onTogglePlay}
+            className={`${ctrl} border-lampu text-lampu`}
+          >
+            {playing ? <Pause size={18} weight="fill" aria-hidden="true" /> : <Play size={18} weight="fill" aria-hidden="true" />}
+          </button>
+          <button type="button" aria-label="Kejadian berikutnya" disabled={!hasNext} onClick={onNext} className={ctrl}>
+            <SkipForward size={18} weight="fill" aria-hidden="true" />
+          </button>
+        </div>
+        <p className="min-w-0 text-sm text-teks-redup">
+          <span className="font-osd text-base text-teks">{time}</span> · {labelText(event.label)}
+          {!event.video && ' · foto saja'}
+        </p>
+      </div>
+    </div>
+  )
+}

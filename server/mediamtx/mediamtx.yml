@@ -1,0 +1,41 @@
+# Konfigurasi global MediaMTX untuk Pantau.
+# Path kamera TIDAK ditulis di sini: api mendaftarkannya lewat Control API
+# (lihat server/api/pantau/mediamtx.py), jadi kamera baru tidak perlu deploy ulang.
+# Setiap nilai bisa ditimpa lewat env MTX_<NAMA>, contoh MTX_WEBRTCADDITIONALHOSTS.
+
+logLevel: info
+
+# Setiap baca/tulis stream ditanyakan ke api. Control API dikecualikan karena
+# port 9997 hanya ada di jaringan internal compose.
+authMethod: http
+authHTTPAddress: http://api:8000/api/mediamtx/auth
+authHTTPExclude:
+  - action: api
+  - action: metrics
+  - action: pprof
+
+api: true
+apiAddress: :9997
+
+# RTSP hanya dipakai di dalam jaringan compose (tidak dipublish ke host).
+rtsp: true
+rtspAddress: :8554
+rtmp: false
+srt: false
+
+# HLS: dipakai lewat Cloudflare Tunnel (/stream/ di nginx).
+hls: true
+hlsAddress: :8888
+hlsVariant: fmp4
+hlsSegmentDuration: 1s
+hlsAlwaysRemux: false
+hlsAllowOrigins: []
+
+# WebRTC: hanya lewat pintu masuk lokal (LAN/NetBird). Media lewat UDP 8189.
+# IP yang diiklankan diisi dari env MTX_WEBRTCADDITIONALHOSTS.
+webrtc: true
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcAllowOrigins: []
+
+paths: {}

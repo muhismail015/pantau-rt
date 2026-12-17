@@ -1,0 +1,182 @@
+/* Design Read: pintu masuk layanan warga, miniatur gang yang hangat; MOTION 3 karena adegan ini fokus halaman, tapi yang bergerak hanya kamera dan sorotannya. Sendiri ia hanya menyapu; kursor/jari bisa memiringkan adegan sedikit dan kamera menoleh ke kursor (useSceneTilt). */
+
+/* Tidak diwariskan: mengubahnya tiap frame hanya menghitung ulang elemen yang memakainya, bukan ratusan sisi di dalamnya. */
+@property --a3-rx {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --a3-ry {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --a3-cam {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.a3-stage {
+  container-type: size;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  --u: min(calc(100cqw / 980), calc(100cqh / 720));
+  perspective: calc(var(--u) * 2200);
+  /* Diukur dari pusat adegan, bukan dari tinggi panggung: proyeksi sama di semua rasio, jadi cocok dengan foto adegan.webp. */
+  perspective-origin: 50% calc(50% - var(--u) * 144);
+  /* Geser datar memutar adegan; geser tegak tetap menggulir halaman. */
+  touch-action: pan-y;
+}
+
+.a3-scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--a3-rx)) rotateY(var(--a3-ry));
+}
+
+.a3-ground {
+  position: absolute;
+  left: calc(var(--u) * -290);
+  top: calc(var(--u) * -300);
+  width: calc(var(--u) * 580);
+  height: calc(var(--u) * 600);
+  transform-style: preserve-3d;
+  transform: rotateX(58deg) rotateZ(-38deg);
+  background: var(--color-kapur-gelap);
+  border-radius: calc(var(--u) * 6);
+}
+
+.a3-face {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.a3-face > * {
+  position: absolute;
+}
+
+.a3-dinding {
+  background: #fbf7f0;
+}
+.a3-dinding-teduh {
+  background: #e3d7c3;
+}
+.a3-atap {
+  background: var(--color-terakota);
+}
+.a3-atap-teduh {
+  background: var(--color-terakota-tua);
+}
+.a3-tiang {
+  background: #4a4f52;
+}
+.a3-kamera {
+  background: #f1ede5;
+}
+.a3-kayu {
+  background: #9a6a44;
+}
+.a3-kayu-teduh {
+  background: #73492c;
+}
+.a3-lampu-jalan {
+  background: var(--color-lampu);
+}
+.a3-kubah {
+  /* Bidang menghadap penonton; gradasi memberi kesan bulat. Sumbu y bidang terbalik (atas = bawah). */
+  border-radius: 0 0 999px 999px;
+  background: radial-gradient(circle at 34% 72%, #4d7360 0%, var(--color-hijau) 45%, #1f3328 100%);
+}
+
+.a3-pintu {
+  background: var(--color-hijau);
+}
+.a3-jendela {
+  background: #3c5a49;
+  outline: calc(var(--u) * 2) solid #fbf7f0;
+}
+
+.a3-lensa {
+  left: calc(var(--u) * 3);
+  top: calc(var(--u) * 4);
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 8);
+  border-radius: 50%;
+  background: var(--color-malam);
+  box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--color-lampu);
+}
+
+.a3-jalan {
+  position: absolute;
+  background: #d8cbb5;
+}
+.a3-selokan {
+  position: absolute;
+  background: #c4b59c;
+}
+
+.a3-genangan-lampu {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(242 169 59 / 0.28), rgb(242 169 59 / 0));
+}
+
+.a3-pivot {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.a3-sapu {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  animation: a3-sapu 4s ease-in-out infinite alternate;
+  /* Mulai dari tengah sapuan (0 derajat), titik yang sama tempat kamera dilepas setelah mengikuti kursor. */
+  animation-delay: -2s;
+}
+
+.is-tracking .a3-sapu {
+  animation: none;
+  transform: rotateZ(var(--a3-cam));
+}
+
+.a3-sorot-tanah {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(242 169 59 / 0.55), rgb(242 169 59 / 0));
+}
+
+.a3-berkas {
+  clip-path: polygon(100% 44%, 100% 56%, 0 100%, 0 0);
+  background: linear-gradient(to left, rgb(242 169 59 / 0.55), rgb(242 169 59 / 0.12));
+}
+
+.is-paused .a3-sapu {
+  animation-play-state: paused;
+}
+
+@keyframes a3-sapu {
+  from {
+    transform: rotateZ(-30deg);
+  }
+  to {
+    transform: rotateZ(30deg);
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .a3-sapu {
+    animation: none !important;
+  }
+}

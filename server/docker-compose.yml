@@ -1,0 +1,62 @@
+# Pantau. Deploy sebagai proyek Compose di Dokploy.
+# Yang dipublish ke host hanya pintu lokal (LOCAL_PORT) dan UDP WebRTC 8189.
+# Akses publik hanya lewat cloudflared -> web:8080.
+# Jaringan dipisah: cloudflared hanya ada di "edge" bersama web, jadi salah isi
+# ingress di dashboard Cloudflare pun tidak bisa menjangkau api atau Control API
+# MediaMTX (port 9997, tanpa auth, berisi URL RTSP).
+
+services:
+  web:
+    build:
+      # Root repo, supaya image web bisa membangun frontend.
+      context: ..
+      dockerfile: server/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${LOCAL_PORT:-8088}:8081"
+    networks: [edge, internal]
+    depends_on:
+      - api
+      - mediamtx
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PANTAU_DATA_DIR: /data
+      PANTAU_MEDIAMTX_API: http://mediamtx:9997
+      # Kunci service account Firebase (rahasia). Di Dokploy bisa diganti FIREBASE_SERVICE_ACCOUNT_JSON.
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/pantau/firebase-service-account.json
+    volumes:
+      - pantau-data:/data
+      - ./secrets:/run/secrets/pantau:ro
+    networks: [internal]
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1-ffmpeg
+    restart: unless-stopped
+    environment:
+      MTX_WEBRTCADDITIONALHOSTS: ${WEBRTC_HOSTS:-}
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "8189:8189/udp"
+    networks: [internal]
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    networks: [edge]
+    depends_on:
+      - web
+
+networks:
+  edge:
+  internal:
+
+volumes:
+  pantau-data:
