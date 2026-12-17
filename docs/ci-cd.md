@@ -28,7 +28,7 @@ Isi tab **Environment** service Compose. Dokploy menulisnya ke file `.env` di se
 | Variabel | Isi | Rahasia? |
 |---|---|---|
 | `PANTAU_INTERNAL_SECRET` | String acak panjang. Boleh sama dengan yang di `server/.env` lokal | ya |
-| `PANTAU_MAP_CENTER` | `lat,lng,zoom` pusat peta, atau kosong | tidak |
+| `PANTAU_MAP_CENTER` | `lat,lng` (salinan Google Maps) atau `lat,lng,zoom`, atau kosong | tidak |
 | `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_AUTH_DOMAIN`, `FIREBASE_WEB_PROJECT_ID`, `FIREBASE_WEB_APP_ID` | Sama dengan lokal | tidak (ikut ke browser) |
 | `TURNSTILE_SITE_KEY` | Site key widget Cloudflare Turnstile untuk form login akun. Kosong = tanpa Turnstile | tidak (ikut ke browser) |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Isi file kunci service account dalam **satu baris** | ya |

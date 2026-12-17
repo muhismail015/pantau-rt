@@ -40,11 +40,15 @@ log = logging.getLogger("pantau")
 
 DEFAULT_MAP_CENTER: tuple[float, float, int] = (-2.5, 118.0, 5)  # seluruh Indonesia
 DEFAULT_TIMEZONE = "Asia/Jakarta"
+DEFAULT_MAP_ZOOM = 17  # dipakai bila hanya "lat, lng" (salinan dari Google Maps)
 
 
 def _parse_map_center(raw: str) -> tuple[float, float, int]:
     try:
-        lat_s, lng_s, zoom_s = raw.split(",")
+        parts = raw.split(",")
+        if len(parts) == 2:
+            parts.append(str(DEFAULT_MAP_ZOOM))
+        lat_s, lng_s, zoom_s = parts
         lat, lng, zoom = float(lat_s), float(lng_s), int(zoom_s)
         if not (-90 <= lat <= 90 and -180 <= lng <= 180 and 1 <= zoom <= 19):
             raise ValueError

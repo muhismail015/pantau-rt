@@ -111,6 +111,11 @@ def test_map_center_from_env():
     assert Settings.from_env({"PANTAU_MAP_CENTER": "99,0,5"}).map_center == (-2.5, 118.0, 5)
 
 
+def test_map_center_zoom_optional_like_google_maps_copy():
+    s = Settings.from_env({"PANTAU_MAP_CENTER": "-6.447343684300967, 106.72240683672223"})
+    assert s.map_center == (-6.447343684300967, 106.72240683672223, 17)
+
+
 def _fb(directory=None):
     from pantau.firebase import FirebaseServices
     from tests.fakes import ADIK, AYAH, IBU, TOKENS, FakeAccounts, FakeDirectory, FakeVerifier
