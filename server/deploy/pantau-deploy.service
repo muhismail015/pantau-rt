@@ -11,6 +11,7 @@ EnvironmentFile=/etc/pantau-deploy.env
 ExecStart=/usr/bin/python3 /opt/pantau-deploy/pantau_deploy_poll.py
 # Menyimpan commit terakhir yang di-deploy di /var/lib/pantau-deploy/state.json.
 StateDirectory=pantau-deploy
+SyslogIdentifier=pantau-deploy
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

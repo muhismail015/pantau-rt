@@ -26,7 +26,7 @@ fi
 if [ ! -f "$ENV_FILE" ]; then
   echo
   echo "Ambil dua nilai dari Dokploy:"
-  echo "  - Compose ID: ujung URL service pantau-rt, .../services/compose/<ID>"
+  echo "  - Compose ID: bagian URL setelah /services/compose/ (bukan ID setelah /project/)"
   echo "  - API key: menu akun > Profile > API/CLI > Generate"
   read -rp "Compose ID: " compose_id </dev/tty
   read -rsp "API key (tidak tampil saat diketik): " api_key </dev/tty
@@ -54,6 +54,6 @@ systemctl start pantau-deploy.service || true
 
 echo
 echo "Hasil pengecekan pertama:"
-journalctl -u pantau-deploy -n 3 --no-pager -o cat
+journalctl -t pantau-deploy -n 3 --no-pager -o cat
 echo
 echo "Selesai. Pengecek berjalan tiap 90 detik. Lihat log: journalctl -u pantau-deploy -f"
