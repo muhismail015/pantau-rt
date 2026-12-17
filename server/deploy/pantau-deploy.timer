@@ -1,0 +1,12 @@
+# 90 detik: satu permintaan ke GitHub per putaran saat tidak ada commit baru, jadi ~40 per jam,
+# di bawah batas 60 per jam untuk akses tanpa token. Isi GITHUB_TOKEN bila ingin lebih sering.
+[Unit]
+Description=Pantau RT: cek deploy tiap 90 detik
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=90s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

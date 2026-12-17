@@ -1,5 +1,6 @@
 # Tes frontend + backend di setiap push dan pull request.
-# Push ke main yang lulus semua tes lalu meminta Dokploy men-deploy ulang (docs/ci-cd.md).
+# Tidak ada job deploy dan tidak ada secret: server rumah sendiri yang mengecek hasil workflow ini
+# lalu meminta Dokploy men-deploy commit main yang lulus (server/deploy, docs/ci-cd.md).
 name: CI/CD
 
 on:
@@ -38,35 +39,5 @@ jobs:
           cache-dependency-path: server/api/pyproject.toml
       - run: pip install ".[dev]"
       - run: python -m pytest -q
-
-  deploy:
-    needs: [frontend, backend]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: production
-    # Deploy berurutan: push beruntun tidak membatalkan deploy yang sedang jalan.
-    concurrency:
-      group: dokploy-production
-      cancel-in-progress: false
-    steps:
-      - name: Minta Dokploy men-deploy ulang
-        env:
-          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
-          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
-          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-        run: |
-          for name in DOKPLOY_URL DOKPLOY_API_KEY DOKPLOY_COMPOSE_ID; do
-            if [ -z "${!name}" ]; then echo "::error::Secret $name belum diisi (lihat docs/ci-cd.md)"; exit 1; fi
-          done
-          headers=(-H "x-api-key: $DOKPLOY_API_KEY" -H "Content-Type: application/json")
-          # Hanya bila panel Dokploy dilindungi Cloudflare Access.
-          if [ -n "$CF_ACCESS_CLIENT_ID" ]; then
-            headers+=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
-          fi
-          curl --fail-with-body -sS --max-time 60 -X POST "${DOKPLOY_URL%/}/api/compose.deploy" \
-            "${headers[@]}" \
-            -d "{\"composeId\":\"$DOKPLOY_COMPOSE_ID\"}"
-          echo
-          echo "Deploy diminta. Ikuti prosesnya di tab Deployments Dokploy."
+      - name: Tes skrip deploy server
+        run: python -m pytest -q -p no:cacheprovider ../deploy

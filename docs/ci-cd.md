@@ -1,75 +1,27 @@
-# CI/CD: tes di GitHub, deploy otomatis ke Dokploy
-
-Alurnya:
+# CI/CD: tes di GitHub, deploy otomatis dari server rumah
 
 ```
-push ke main ──► GitHub Actions
-                 ├─ frontend: lint, tes, build
-                 └─ backend: pytest
-                        │ semua lulus
+push ke main ──► GitHub Actions: frontend (lint, tes, build) + backend (pytest)
+                        │
+server rumah ──(tiap 90 dtk)──► "commit terbaru main sudah lulus?" ── tanya ke GitHub
+                        │ ya, dan belum di-deploy
                         ▼
-                 deploy: POST /api/compose.deploy ke Dokploy
+                 POST http://localhost:3000/api/compose.deploy
                         ▼
                  Dokploy menarik main, membangun ulang image, menjalankan ulang stack
 ```
 
-Pull request hanya menjalankan tes, tanpa deploy. Kalau satu tes gagal, deploy tidak jalan dan versi yang sedang online tetap dipakai.
+Kenapa server yang bertanya, bukan GitHub yang memanggil Dokploy:
 
-Workflow-nya ada di [.github/workflows/ci-cd.yml](../.github/workflows/ci-cd.yml).
+- **Repo tetap publik dengan aman.** Tidak ada runner di server rumah dan tidak ada kode dari repo yang dijalankan di sana. Server hanya membaca status workflow lewat API GitHub.
+- **Cloudflare tidak diubah.** Bot Fight Mode menahan panggilan dari server GitHub ke `dokploy.mismail.my.id`. Dengan cara ini tidak ada panggilan masuk sama sekali; Dokploy dipanggil lewat `localhost`. Domain, subdomain, dan tunnel lain tidak tersentuh.
+- **Tidak ada secret di GitHub.** API key Dokploy hanya ada di server.
 
-## 1. Siapkan service Compose di Dokploy
+Commit yang tesnya gagal tidak di-deploy; versi yang sedang online tetap dipakai sampai ada commit baru yang lulus. Pull request hanya dites.
 
-Panel: `http://192.168.100.127:3000` (LAN) atau `https://dokploy.mismail.my.id`.
+File terkait: [.github/workflows/ci-cd.yml](../.github/workflows/ci-cd.yml) dan folder [server/deploy](../server/deploy).
 
-1. Project **CCTV-Pantau → production → Create Service → Compose**. Beri nama, misalnya `pantau-rt`.
-2. Tab **General → Provider**:
-   - Provider: **GitHub** (pasang dulu GitHub App di **Settings → Git**, beri akses ke repo `pantau-rt`).
-   - Repository `pantau-rt`, Branch `main`.
-   - Compose Path: `./server/docker-compose.yml`
-3. **Autodeploy: matikan.** Deploy dipicu GitHub Actions setelah tes lulus. Kalau Autodeploy juga menyala, setiap push di-deploy dua kali dan deploy pertama tidak menunggu tes.
-4. Tab **Domains**: biarkan kosong. Akses publik lewat container `cloudflared`.
-5. Tab **Environment**: isi seperti bagian 3 di bawah, lalu **Save**.
-6. Klik **Deploy** sekali secara manual untuk memastikan stack jalan.
-
-## 2. Hubungkan GitHub ke Dokploy
-
-### a. Ambil API key Dokploy
-
-Di Dokploy: menu akun (kiri bawah) → **Profile** → bagian **API/CLI** → **Generate**. Salin key-nya. Key ini setara akses admin ke Dokploy, simpan hanya di GitHub Secrets.
-
-### b. Ambil Compose ID
-
-Buka service Compose tadi. ID-nya ada di ujung URL browser:
-
-```
-.../services/compose/<COMPOSE_ID>
-```
-
-### c. Isi secret di GitHub
-
-Repo `pantau-rt` → **Settings → Environments → New environment** bernama `production`. Di dalamnya, **Add environment secret**:
-
-| Secret | Isi |
-|---|---|
-| `DOKPLOY_URL` | `https://dokploy.mismail.my.id` (tanpa garis miring di akhir juga boleh) |
-| `DOKPLOY_API_KEY` | API key dari langkah a |
-| `DOKPLOY_COMPOSE_ID` | ID dari langkah b |
-
-Kenapa lewat environment `production`, bukan secret repo biasa: di halaman environment itu kamu bisa membatasi deploy hanya dari branch `main` (**Deployment branches → Selected branches → main**), dan bisa menambah **Required reviewers** kalau ingin menyetujui tiap deploy secara manual.
-
-GitHub Actions berjalan di internet, jadi Dokploy harus terjangkau dari luar. Alamat LAN `192.168.100.127:3000` tidak bisa dipakai di sini.
-
-### d. Kalau panel Dokploy dilindungi Cloudflare Access
-
-Disarankan, karena panel Dokploy memegang semua rahasia. Setelah Access dipasang di `dokploy.mismail.my.id`:
-
-1. Cloudflare Zero Trust → **Access → Service Auth → Service Tokens → Create**. Simpan Client ID dan Client Secret.
-2. Di aplikasi Access untuk Dokploy, tambahkan policy dengan Action **Service Auth** yang mengizinkan token tadi.
-3. Tambahkan dua secret lagi di environment `production`: `CF_ACCESS_CLIENT_ID` dan `CF_ACCESS_CLIENT_SECRET`.
-
-Workflow otomatis mengirim keduanya bila terisi. Tanpa Access, biarkan kosong.
-
-## 3. Environment di Dokploy
+## 1. Environment di Dokploy
 
 Isi tab **Environment** service Compose. Dokploy menulisnya ke file `.env` di sebelah `docker-compose.yml`, yang dibaca container `api` dan dipakai compose untuk variabel `${...}`.
 
@@ -86,31 +38,68 @@ Isi tab **Environment** service Compose. Dokploy menulisnya ke file `.env` di se
 | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | Sama dengan lokal | ya |
 | `CAM1_*` … `CAM5_*` | Hanya dibaca saat `cameras.json` belum ada. **Tidak perlu** bila volume data lama dipindahkan | ya (berisi sandi RTSP) |
 
-Membuat JSON satu baris dari file kunci (di PC yang menyimpan filenya, hasilnya langsung ke clipboard, tidak tampil di layar):
+Membuat JSON satu baris dari file kunci, langsung ke clipboard tanpa tampil di layar. Dari folder `server/secrets` di Git Bash:
 
-```powershell
-(Get-Content server\secrets\firebase-service-account.json -Raw | ConvertFrom-Json | ConvertTo-Json -Compress -Depth 10) | Set-Clipboard
+```bash
+python -c "import json;print(json.dumps(json.load(open('firebase-service-account.json')),separators=(',',':')))" | clip
 ```
 
-Lalu tempel sebagai nilai `FIREBASE_SERVICE_ACCOUNT_JSON=`.
+Tempel di antara kutip tunggal: `FIREBASE_SERVICE_ACCOUNT_JSON='<tempel>'`.
 
 Jangan lupa di **Firebase Console → Authentication → Settings → Authorized domains**, tambahkan `pantau.mismail.my.id`. Tanpa itu, login dengan akun di domain publik ditolak Firebase.
+
+## 2. Siapkan service Compose di Dokploy
+
+Panel: `http://192.168.100.127:3000`.
+
+1. Project **CCTV-Pantau → production → Create Service → Compose**, misalnya bernama `pantau-rt`.
+2. Tab **General → Provider**: GitHub, repo `pantau-rt`, branch `main`, Compose Path `./server/docker-compose.yml`.
+3. **Autodeploy: matikan.** Deploy dipicu skrip di server setelah tes lulus. Kalau Autodeploy juga menyala, Dokploy men-deploy sebelum tes selesai.
+4. Tab **Domains**: biarkan kosong. Akses publik lewat container `cloudflared`.
+5. Tab **Environment**: isi seperti bagian 1, lalu **Save** dan **Deploy** sekali secara manual.
+6. Catat dua hal untuk langkah berikutnya:
+   - **API key**: menu akun (kiri bawah) → **Profile → API/CLI → Generate**. Setara akses admin Dokploy.
+   - **Compose ID**: ujung URL browser saat membuka service, `.../services/compose/<COMPOSE_ID>`.
+
+## 3. Pasang pengecek deploy di server
+
+Cukup sekali. SSH ke server (`ssh dokploy@192.168.100.127`), lalu:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/muhismail015/pantau-rt/main/server/deploy/install.sh
+sudo bash install.sh
+```
+
+Skrip menanyakan **Compose ID** dan **API key** dari langkah 2.6 (API key tidak tampil saat diketik), menyimpannya di `/etc/pantau-deploy.env` yang hanya bisa dibaca root, lalu menyalakan timer. Putaran pertama langsung men-deploy commit terbaru `main` kalau tesnya lulus; itu aman, hanya membangun ulang versi terbaru.
+
+Di akhir, skrip menampilkan log pertama. Yang benar berisi salah satu dari: `... lulus tes, deploy diminta ke Dokploy`, `... sudah ditangani, tidak ada yang baru`, `... masih dites, menunggu`, atau `... gagal tes, tidak di-deploy`.
+
+Service berjalan sebagai user `dokploy` tanpa akses tulis ke sistem selain `/var/lib/pantau-deploy` (tempat mencatat commit terakhir), dan tidak butuh akses Docker.
+
+Kalau skripnya diperbarui di repo, jalankan lagi dua baris di atas; konfigurasi lama dipakai, tidak ditanya ulang. Untuk mengganti API key: `sudo nano /etc/pantau-deploy.env`.
 
 ## 4. Coba
 
 1. Push perubahan kecil ke `main`.
-2. Repo → tab **Actions** → run **CI/CD**: tiga job hijau (frontend, backend, deploy).
-3. Dokploy → service → tab **Deployments**: muncul deploy baru.
+2. Repo → tab **Actions** → run **CI/CD**: job frontend dan backend hijau.
+3. Paling lama ±90 detik kemudian, `journalctl -u pantau-deploy -f` menulis `lulus tes, deploy diminta`, dan tab **Deployments** di Dokploy menampilkan deploy baru.
 4. Buka `https://pantau.mismail.my.id`.
 
-Deploy juga bisa dipicu manual dari tab Actions → **CI/CD → Run workflow**.
+Commit yang tesnya gagal lalu lulus setelah **Re-run jobs** di GitHub tetap ikut ter-deploy.
 
 ## Kalau gagal
 
-| Gejala | Penyebab |
+Lihat log: `journalctl -u pantau-deploy -n 50 --no-pager`.
+
+| Log | Penyebab |
 |---|---|
-| Job deploy: `Secret DOKPLOY_URL belum diisi` | Secret belum dibuat, atau dibuat di luar environment `production` |
-| Job deploy: HTTP 401/403 | API key salah/kedaluwarsa, atau Cloudflare Access menolak (cek service token dan policy) |
-| Job deploy: HTTP 404 atau galat composeId | `DOKPLOY_COMPOSE_ID` salah |
-| Job deploy hijau tapi situs tidak berubah | Lihat log di tab Deployments Dokploy; biasanya build image gagal |
+| `Konfigurasi belum lengkap: ...` | `/etc/pantau-deploy.env` belum diisi |
+| `Dokploy menolak deploy ...: HTTP 401` | `DOKPLOY_API_KEY` salah atau kedaluwarsa |
+| `Dokploy menolak deploy ...: HTTP 400/404` | `DOKPLOY_COMPOSE_ID` salah |
+| `Tidak bisa menghubungi http://localhost:3000/...` | Dokploy di server sedang mati |
+| `GitHub menjawab HTTP 403 API rate limit exceeded` | Batas 60 permintaan/jam tanpa token terlampaui (misalnya ada program lain di jaringan rumah yang memakai API GitHub). Isi `GITHUB_TOKEN` di `/etc/pantau-deploy.env` dengan fine-grained token tanpa izin apa pun |
+| `... tidak punya run CI, dilewati` | Commit di-push dengan `[skip ci]` atau workflow dimatikan |
+| Log bilang deploy diminta, tapi situs tidak berubah | Lihat log di tab Deployments Dokploy; biasanya build image gagal |
 | Login gagal di domain publik | `pantau.mismail.my.id` belum masuk Authorized domains Firebase |
+
+Mematikan deploy otomatis sementara: `sudo systemctl stop pantau-deploy.timer` (nyalakan lagi dengan `start`).
