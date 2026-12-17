@@ -6,6 +6,13 @@ import { CameraPlayer } from './CameraPlayer'
 
 const startPlayer = vi.fn()
 vi.mock('../lib/players', () => ({ startPlayer: (...a: unknown[]) => startPlayer(...a) }))
+const media = vi.hoisted(() => ({
+  downloadFile: vi.fn(),
+  downloadBlob: vi.fn(),
+  captureFrame: vi.fn(),
+  toggleFullscreen: vi.fn(),
+}))
+vi.mock('../lib/media', async (orig) => ({ ...(await orig<typeof import('../lib/media')>()), ...media }))
 
 const cam: Camera = {
   id: 'musholla-depan', name: 'Musholla depan', lat: null, lng: null, online: true, snapshotAt: null,
@@ -28,6 +35,7 @@ class FakeObserver {
 
 beforeEach(() => {
   startPlayer.mockReset()
+  Object.values(media).forEach((m) => m.mockReset())
   vi.stubGlobal('IntersectionObserver', FakeObserver)
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -43,10 +51,10 @@ describe('CameraPlayer', () => {
     render(<CameraPlayer camera={cam} entry="public" autoPlay={false} />)
     await userEvent.click(screen.getByRole('button', { name: 'Putar Musholla depan' }))
     expect(startPlayer).toHaveBeenCalledWith('public', cam, expect.any(HTMLVideoElement), expect.any(Object))
-    expect(screen.getByText('Menyambung ke kamera')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Memuat')
     await act(async () => resolve(vi.fn()))
     expect(screen.getByText(/MUSHOLLA DEPAN/)).toBeInTheDocument()
-    expect(screen.queryByText('Menyambung ke kamera')).not.toBeInTheDocument()
+    expect(screen.queryByText('Memuat')).not.toBeInTheDocument()
   })
 
   it('gagal menampilkan pesan dan Coba lagi memanggil ulang', async () => {
@@ -116,7 +124,7 @@ describe('CameraPlayer', () => {
     expect(stop1).toHaveBeenCalled()
     expect(stop2).not.toHaveBeenCalled()
     expect(screen.getByText(/MUSHOLLA DEPAN/)).toBeInTheDocument()
-    expect(screen.queryByText('Menyambung ke kamera')).not.toBeInTheDocument()
+    expect(screen.queryByText('Memuat')).not.toBeInTheDocument()
   })
 
   it('stream yang mati setelah berjalan menampilkan error', async () => {
@@ -182,5 +190,39 @@ describe('CameraPlayer', () => {
     render(<CameraPlayer camera={cam} entry="public" autoPlay={false} quality="main" />)
     await userEvent.click(screen.getByRole('button', { name: 'Putar Musholla depan' }))
     expect(startPlayer.mock.calls[0][1].hls).toBe('/stream/musholla-depan/sub/index.m3u8')
+  })
+
+  it('unduh snapshot sebelum diputar memakai gambar diam dari server', async () => {
+    const withSnap = { ...cam, snapshot: '/api/cameras/musholla-depan/snapshot.jpg', snapshotAt: '2026-12-17T02:05:03Z' }
+    render(<CameraPlayer camera={withSnap} entry="public" autoPlay={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Unduh snapshot Musholla depan' }))
+    expect(media.downloadFile).toHaveBeenCalledWith(
+      expect.stringContaining('/api/cameras/musholla-depan/snapshot.jpg'),
+      expect.stringMatching(/^pantau-musholla-depan-\d{8}-\d{6}\.jpg$/),
+    )
+  })
+
+  it('unduh snapshot saat diputar mengambil bingkai video yang tampil', async () => {
+    startPlayer.mockResolvedValue(vi.fn())
+    const blob = new Blob(['x'], { type: 'image/jpeg' })
+    media.captureFrame.mockResolvedValue(blob)
+    render(<CameraPlayer camera={cam} entry="public" autoPlay={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Putar Musholla depan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Unduh snapshot Musholla depan' }))
+    expect(media.captureFrame).toHaveBeenCalledWith(expect.any(HTMLVideoElement))
+    expect(media.downloadBlob).toHaveBeenCalledWith(blob, expect.stringMatching(/\.jpg$/))
+  })
+
+  it('tanpa snapshot dan belum diputar, tombol unduh tidak ada', () => {
+    render(<CameraPlayer camera={cam} entry="public" autoPlay={false} />)
+    expect(screen.queryByRole('button', { name: /Unduh snapshot/ })).not.toBeInTheDocument()
+  })
+
+  it('layar penuh memutar kamera dan meminta layar penuh pada kotaknya', async () => {
+    startPlayer.mockReturnValue(new Promise(() => {}))
+    render(<CameraPlayer camera={cam} entry="public" autoPlay={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Layar penuh Musholla depan' }))
+    expect(media.toggleFullscreen).toHaveBeenCalledWith(expect.any(HTMLDivElement), expect.any(HTMLVideoElement))
+    expect(startPlayer).toHaveBeenCalledTimes(1)
   })
 })

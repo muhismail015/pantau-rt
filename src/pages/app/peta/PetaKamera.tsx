@@ -1,14 +1,14 @@
 import 'leaflet/dist/leaflet.css'
-import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet'
-import { Link } from 'react-router'
-import type { AppConfig, Camera } from '../../../lib/api'
+import { MapContainer, Marker, TileLayer } from 'react-leaflet'
+import type { AppConfig, Camera, Entry } from '../../../lib/api'
 import { cameraIcon } from '../cameraIcon'
-import { hasPos, pinState, statusText } from './pin'
+import { KameraPopup } from './KameraPopup'
+import { hasPos, pinState } from './pin'
 
-type Props = { cameras: Camera[]; fallback: AppConfig['map'] }
+type Props = { cameras: Camera[]; fallback: AppConfig['map']; entry: Entry }
 
 /** Peta baca-saja untuk Ringkasan publik. Dimuat lewat React.lazy agar Leaflet tidak ikut di muatan awal. */
-export default function PetaKamera({ cameras, fallback }: Props) {
+export default function PetaKamera({ cameras, fallback, entry }: Props) {
   const placed = cameras.filter(hasPos)
   return (
     <MapContainer
@@ -25,16 +25,8 @@ export default function PetaKamera({ cameras, fallback }: Props) {
         maxZoom={19}
       />
       {placed.map((c) => (
-        <Marker key={c.id} position={[c.lat, c.lng]} icon={cameraIcon(pinState(c))} title={c.name} alt={c.name}>
-          <Popup>
-            <div className="space-y-1 font-sans">
-              <p className="text-sm font-semibold">{c.name}</p>
-              <p className="text-xs">{statusText(c)}</p>
-              <Link to={`/app/live?kamera=${encodeURIComponent(c.id)}`} aria-label={`Tonton live ${c.name}`} className="inline-block pt-1 text-sm font-semibold">
-                Tonton live
-              </Link>
-            </div>
-          </Popup>
+        <Marker key={c.id} position={[c.lat, c.lng]} icon={cameraIcon(pinState(c), false, c.heading ?? null)} title={c.name} alt={c.name}>
+          <KameraPopup camera={c} entry={entry} />
         </Marker>
       ))}
     </MapContainer>

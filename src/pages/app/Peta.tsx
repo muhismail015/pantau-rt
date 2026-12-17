@@ -2,8 +2,7 @@ import { MapPinPlus, X } from '@phosphor-icons/react'
 import type { LeafletEvent, Map as LeafletMap, Marker as LeafletMarker } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import { Link } from 'react-router'
+import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { StateMessage } from '../../components/StateMessage'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { ApiError, setCameraLocation, type Camera } from '../../lib/api'
@@ -13,7 +12,8 @@ import { useAppData } from './context'
 import { emptyCameras } from './copy'
 import { btnPrimary, btnSecondary } from './kelola/ui'
 import { CariLokasi } from './peta/CariLokasi'
-import { hasPos, pinState, statusText } from './peta/pin'
+import { KameraPopup } from './peta/KameraPopup'
+import { compassName, hasPos, pinState } from './peta/pin'
 
 type Feedback = { kind: 'ok' | 'error'; text: string } | null
 
@@ -46,6 +46,8 @@ export default function Peta() {
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>(null)
   const [draft, setDraft] = useState<LatLng | null>(null)
+  // Arah yang sedang digeser untuk kamera terpilih; tampil langsung di peta sebelum disimpan.
+  const [headingDraft, setHeadingDraft] = useState(0)
   const [flyTarget, setFlyTarget] = useState<FlyTarget>(null)
   const mapRef = useRef<LeafletMap | null>(null)
   const mapBoxRef = useRef<HTMLDivElement>(null)
@@ -74,13 +76,22 @@ export default function Peta() {
   const selected = list.find((c) => c.id === selectedId)
   const { replace } = cameras
 
-  async function save(c: Camera, pos: LatLng | null): Promise<boolean> {
+  async function save(c: Camera, pos: LatLng | null, heading?: number | null): Promise<boolean> {
     setSaving(true)
     setFeedback(null)
     try {
-      const updated = await setCameraLocation(c.id, pos && { lat: round6(pos.lat), lng: round6(pos.lng) })
+      const rounded = pos && { lat: round6(pos.lat), lng: round6(pos.lng) }
+      const updated = await (heading === undefined ? setCameraLocation(c.id, rounded) : setCameraLocation(c.id, rounded, heading))
       replace(updated)
-      setFeedback({ kind: 'ok', text: pos ? `Titik ${c.name} disimpan.` : `Titik ${c.name} dihapus.` })
+      const text =
+        heading !== undefined
+          ? heading === null
+            ? `Arah ${c.name} dihapus.`
+            : `Arah ${c.name} disimpan.`
+          : pos
+            ? `Titik ${c.name} disimpan.`
+            : `Titik ${c.name} dihapus.`
+      setFeedback({ kind: 'ok', text })
       return true
     } catch (e) {
       const reason = e instanceof ApiError ? e.message : 'Titik belum tersimpan.'
@@ -108,6 +119,11 @@ export default function Peta() {
   function mapBounds(): Bounds | undefined {
     const b = mapRef.current?.getBounds()
     return b && { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() }
+  }
+
+  function selectCamera(c: Camera) {
+    setSelectedId(c.id)
+    setHeadingDraft(c.heading ?? 0)
   }
 
   async function saveDraft() {
@@ -188,7 +204,11 @@ export default function Peta() {
                 <Marker
                   key={c.id}
                   position={[c.lat, c.lng]}
-                  icon={cameraIcon(pinState(c), editing && c.id === selectedId)}
+                  icon={
+                    editing && c.id === selectedId
+                      ? cameraIcon(pinState(c), true, headingDraft)
+                      : cameraIcon(pinState(c), false, c.heading ?? null)
+                  }
                   title={c.name}
                   alt={c.name}
                   draggable={editing}
@@ -199,22 +219,17 @@ export default function Peta() {
                     },
                   }}
                 >
-                  <Popup>
-                    <div className="space-y-1 font-sans">
-                      <p className="text-sm font-semibold">{c.name}</p>
-                      <p className="text-xs">{statusText(c)}</p>
-                      <div className="flex gap-3 pt-1">
-                        <Link to={`/app/live?kamera=${encodeURIComponent(c.id)}`} aria-label={`Tonton live ${c.name}`} className="text-sm font-semibold">
-                          Tonton live
-                        </Link>
-                        {editing && (
-                          <button type="button" onClick={() => void save(c, null)} className="text-sm text-[#a3361b]">
-                            Hapus titik
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </Popup>
+                  <KameraPopup
+                    camera={c}
+                    entry={config.entry}
+                    extra={
+                      editing && (
+                        <button type="button" onClick={() => void save(c, null)} className="inline-flex min-h-11 items-center text-sm text-bahaya">
+                          Hapus titik
+                        </button>
+                      )
+                    }
+                  />
                 </Marker>
               ))}
             </MapContainer>
@@ -233,7 +248,7 @@ export default function Peta() {
                       type="radio"
                       name="kamera-titik"
                       checked={selectedId === c.id}
-                      onChange={() => setSelectedId(c.id)}
+                      onChange={() => selectCamera(c)}
                       className="size-4 accent-lampu"
                     />
                     <span className="text-sm">
@@ -244,6 +259,50 @@ export default function Peta() {
                 ))}
                 {saving && <p className="text-xs text-teks-redup">Menyimpan titik...</p>}
               </fieldset>
+            )}
+
+            {editing && selected && hasPos(selected) && (
+              <div className="space-y-2 rounded-md border border-garis p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <label htmlFor="arah-kamera" className="text-sm font-semibold">
+                    Arah kamera
+                  </label>
+                  <output htmlFor="arah-kamera" className="font-mono text-xs text-teks-redup">
+                    {headingDraft}° · {compassName(headingDraft)}
+                  </output>
+                </div>
+                <input
+                  id="arah-kamera"
+                  type="range"
+                  min={0}
+                  max={355}
+                  step={5}
+                  value={headingDraft}
+                  onChange={(e) => setHeadingDraft(Number(e.target.value))}
+                  className="h-11 w-full accent-lampu"
+                />
+                <p className="text-xs text-teks-redup">Geser sampai kerucut di peta menutupi area yang terekam kamera.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void save(selected, { lat: selected.lat, lng: selected.lng }, headingDraft)}
+                    disabled={saving}
+                    className={btnPrimary}
+                  >
+                    Simpan arah
+                  </button>
+                  {selected.heading != null && (
+                    <button
+                      type="button"
+                      onClick={() => void save(selected, { lat: selected.lat, lng: selected.lng }, null)}
+                      disabled={saving}
+                      className={btnSecondary}
+                    >
+                      Hapus arah
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
 
             {editing && <CariLokasi getBounds={mapBounds} onPick={pickFromSearch} />}

@@ -29,7 +29,7 @@ def test_cameras_lists_only_public_without_urls(client):
     assert cam["hls"] == "/stream/musholla-depan/sub/index.m3u8"
     assert cam["whep"] == "/webrtc/musholla-depan/sub/whep"
     assert cam["online"] is None and cam["snapshotAt"] is None
-    assert set(cam) == {"id", "name", "lat", "lng", "online", "snapshotAt", "snapshot", "hls", "whep", "hlsMain", "whepMain"}
+    assert set(cam) == {"id", "name", "lat", "lng", "heading", "online", "snapshotAt", "snapshot", "hls", "whep", "hlsMain", "whepMain"}
     assert cam["snapshot"] == "/api/cameras/musholla-depan/snapshot.jpg"
     assert cam["hlsMain"] is None and cam["whepMain"] is None
     assert "SECRETPW" not in r.text and "rtsp" not in r.text
@@ -225,6 +225,22 @@ def test_location_bad_input(fb):
     assert fb.patch("/api/cameras/musholla-depan/location", json={"lat": 1, "lng": None}, headers=h).status_code == 422
     assert fb.patch("/api/cameras/musholla-depan/location", json={"lat": 91, "lng": 1}, headers=h).status_code == 422
     assert fb.patch("/api/cameras/musholla-depan/location", content=b"x", headers=h).status_code == 422
+    bad = {"lat": 1, "lng": 1, "heading": 360}
+    assert fb.patch("/api/cameras/musholla-depan/location", json=bad, headers=h).status_code == 422
+
+
+def test_location_heading_kept_unless_sent_and_cleared_with_point(fb):
+    h = bearer("t-ibu")
+    url = "/api/cameras/rumah-depan/location"
+    assert all(c.get("heading", "ada") is None for c in fb.get("/api/cameras", headers=h).json())
+    r = fb.patch(url, json={"lat": -6.2, "lng": 106.8, "heading": 135}, headers=h)
+    assert r.status_code == 200 and r.json()["heading"] == 135
+    # Menyeret titik tidak mengirim heading: arah tetap.
+    assert fb.patch(url, json={"lat": -6.3, "lng": 106.8}, headers=h).json()["heading"] == 135
+    assert fb.patch(url, json={"lat": -6.3, "lng": 106.8, "heading": None}, headers=h).json()["heading"] is None
+    fb.patch(url, json={"lat": -6.3, "lng": 106.8, "heading": 90}, headers=h)
+    # Menghapus titik ikut menghapus arah.
+    assert fb.patch(url, json={"lat": None, "lng": None}, headers=h).json()["heading"] is None
 
 
 WEB_ENV = {"FIREBASE_WEB_API_KEY": "k", "FIREBASE_WEB_AUTH_DOMAIN": "p.firebaseapp.com", "FIREBASE_WEB_PROJECT_ID": "p", "FIREBASE_WEB_APP_ID": "1:2:web:3"}

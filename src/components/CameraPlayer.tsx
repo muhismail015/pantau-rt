@@ -1,7 +1,8 @@
-import { ArrowClockwise, ArrowsOut, Play, VideoCameraSlash } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowsOut, CircleNotch, CornersIn, CornersOut, DownloadSimple, Play, VideoCameraSlash } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { snapshotUrl, type Camera, type Entry } from '../lib/api'
 import { getToken } from '../lib/auth'
+import { captureFrame, downloadBlob, downloadFile, fileName, toggleFullscreen, unlockOrientationOnExit } from '../lib/media'
 import { startPlayer, type Stop } from '../lib/players'
 import { OsdLabel } from './OsdLabel'
 
@@ -36,6 +37,7 @@ export function CameraPlayer({ camera, entry, autoPlay, onExpand, size = 'tile',
   // Tanpa IntersectionObserver (peramban lama) kotak dianggap selalu terlihat.
   const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined')
   const [tabVisible, setTabVisible] = useState(() => !document.hidden)
+  const [fullscreen, setFullscreen] = useState(false)
   const canRun = inView && tabVisible
 
   const play = useCallback(() => {
@@ -100,6 +102,16 @@ export function CameraPlayer({ camera, entry, autoPlay, onExpand, size = 'tile',
   }, [])
 
   useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === rootRef.current)
+    document.addEventListener('fullscreenchange', onChange)
+    const unlock = unlockOrientationOnExit()
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      unlock()
+    }
+  }, [])
+
+  useEffect(() => {
     const onVisibility = () => setTabVisible(!document.hidden)
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
@@ -108,11 +120,32 @@ export function CameraPlayer({ camera, entry, autoPlay, onExpand, size = 'tile',
   const snap = snapshotUrl(camera)
   const offline = camera.online === false
   const label = `Putar ${camera.name}`
+  const canDownload = phase === 'playing' || Boolean(snap)
+
+  async function downloadSnapshot() {
+    const name = fileName(camera.name, new Date(), 'jpg')
+    const video = videoRef.current
+    if (phase === 'playing' && video) {
+      const blob = await captureFrame(video)
+      if (blob) return downloadBlob(blob, name)
+    }
+    if (snap) downloadFile(snap, name)
+  }
+
+  function enterFullscreen() {
+    const root = rootRef.current
+    if (!root) return
+    if (phase === 'idle' || phase === 'error') play()
+    void toggleFullscreen(root, videoRef.current)
+  }
+
+  const toolBtn =
+    'flex h-10 w-10 cursor-pointer items-center justify-center rounded-md bg-black/60 text-teks hover:text-lampu focus-visible:text-lampu'
 
   return (
     <div
       ref={rootRef}
-      className={`group relative aspect-video w-full overflow-hidden rounded-md border border-garis bg-black`}
+      className="group relative aspect-video w-full overflow-hidden rounded-md border border-garis bg-black [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
     >
       {phase !== 'playing' && snap && (
         <img src={snap} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
@@ -131,7 +164,7 @@ export function CameraPlayer({ camera, entry, autoPlay, onExpand, size = 'tile',
         className={`absolute inset-0 h-full w-full object-contain ${phase === 'playing' ? '' : 'invisible'}`}
       />
 
-      <div className="pointer-events-none absolute right-2 top-2 max-w-[calc(100%-1rem)]">
+      <div className="pointer-events-none absolute right-1.5 top-1.5 max-w-[calc(100%-0.75rem)]">
         <OsdLabel
           name={camera.name}
           live={phase === 'playing'}
@@ -154,8 +187,9 @@ export function CameraPlayer({ camera, entry, autoPlay, onExpand, size = 'tile',
       )}
 
       {phase === 'connecting' && (
-        <div role="status" className="absolute inset-0 flex items-center justify-center">
-          <p className="rounded-sm bg-black/60 px-3 py-1 text-sm text-teks">Menyambung ke kamera</p>
+        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60">
+          <CircleNotch size={size === 'large' ? 40 : 32} aria-hidden="true" className="animate-spin text-lampu motion-reduce:animate-none" />
+          <p className="text-sm text-teks [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">Memuat</p>
         </div>
       )}
 
@@ -183,16 +217,27 @@ export function CameraPlayer({ camera, entry, autoPlay, onExpand, size = 'tile',
         </button>
       )}
 
-      {onExpand && (
+      <div className="absolute bottom-2 right-2 flex gap-1.5">
+        {canDownload && (
+          <button type="button" onClick={() => void downloadSnapshot()} aria-label={`Unduh snapshot ${camera.name}`} title="Unduh snapshot" className={toolBtn}>
+            <DownloadSimple size={18} aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
-          onClick={onExpand}
-          aria-label={`Perbesar ${camera.name}`}
-          className="absolute bottom-2 right-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md bg-black/60 text-teks hover:text-lampu"
+          onClick={fullscreen ? () => void toggleFullscreen(rootRef.current!) : enterFullscreen}
+          aria-label={fullscreen ? 'Keluar layar penuh' : `Layar penuh ${camera.name}`}
+          title={fullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+          className={toolBtn}
         >
-          <ArrowsOut size={18} />
+          {fullscreen ? <CornersIn size={18} aria-hidden="true" /> : <CornersOut size={18} aria-hidden="true" />}
         </button>
-      )}
+        {onExpand && !fullscreen && (
+          <button type="button" onClick={onExpand} aria-label={`Perbesar ${camera.name}`} title="Perbesar" className={toolBtn}>
+            <ArrowsOut size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
     </div>
   )
 }

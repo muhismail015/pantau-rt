@@ -61,6 +61,7 @@ def _parse_map_center(raw: str) -> tuple[float, float, int]:
 class LocationBody(BaseModel):
     lat: float | None = Field(ge=-90, le=90)
     lng: float | None = Field(ge=-180, le=180)
+    heading: int | None = Field(default=None, ge=0, le=359)
 
     @model_validator(mode="after")
     def _both_or_neither(self) -> LocationBody:
@@ -237,6 +238,7 @@ def create_app(
             "name": c.name,
             "lat": c.lat,
             "lng": c.lng,
+            "heading": c.heading,
             "online": st.online,
             "snapshotAt": _iso(st.snapshot_at),
             "snapshot": snapshot_url(c),
@@ -278,7 +280,13 @@ def create_app(
             return JSONResponse({"detail": "Kamera tidak ditemukan"}, status_code=404)
         try:
             body = LocationBody.model_validate_json(await request.body())
-            updated = store.update(camera_id, CameraPatch(lat=body.lat, lng=body.lng))
+            patch = CameraPatch(lat=body.lat, lng=body.lng)
+            # Heading hanya berubah bila dikirim (menyeret titik tidak mengirimnya); titik dihapus = arah ikut dihapus.
+            if body.lat is None:
+                patch.heading = None
+            elif "heading" in body.model_fields_set:
+                patch.heading = body.heading
+            updated = store.update(camera_id, patch)
         except (ValidationError, CameraStoreError) as e:
             return JSONResponse({"detail": "Titik tidak valid", "error": str(e).splitlines()[0]}, status_code=422)
         return JSONResponse(camera_view(updated, viewer, _entry(request)))

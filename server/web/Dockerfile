@@ -13,5 +13,6 @@ FROM nginx:1.27-alpine
 RUN rm /etc/nginx/conf.d/default.conf
 COPY server/web/nginx.conf /etc/nginx/conf.d/pantau.conf
 COPY server/web/spa.conf /etc/nginx/snippets/spa.conf
+COPY server/web/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080 8081

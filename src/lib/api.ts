@@ -12,6 +12,8 @@ export type Camera = {
   name: string
   lat: number | null
   lng: number | null
+  /** Arah pandang di peta, derajat searah jarum jam dari utara. */
+  heading?: number | null
   online: boolean | null
   snapshotAt: string | null
   /** URL gambar diam; untuk kamera privat sudah bertanda tangan dan berlaku sekitar 15 menit. */
@@ -146,11 +148,13 @@ export function getCameras(): Promise<Camera[]> {
   return request('/api/cameras')
 }
 
-export function setCameraLocation(id: string, pos: { lat: number; lng: number } | null): Promise<Camera> {
+/** Heading tidak dikirim (undefined) = arah lama dipertahankan, misalnya saat titik diseret. */
+export function setCameraLocation(id: string, pos: { lat: number; lng: number } | null, heading?: number | null): Promise<Camera> {
+  const body = pos ? (heading === undefined ? pos : { ...pos, heading }) : { lat: null, lng: null }
   return request(`/api/cameras/${encodeURIComponent(id)}/location`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(pos ?? { lat: null, lng: null }),
+    body: JSON.stringify(body),
   })
 }
 

@@ -33,6 +33,8 @@ class Camera(_Model):
     locked_private: bool = False
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
+    # Arah pandang kamera di peta, derajat searah jarum jam dari utara.
+    heading: int | None = Field(default=None, ge=0, le=359)
     order: int = 0
     # Buat sub-stream 640x360 di server dengan ffmpeg (untuk kamera yang sub-stream aslinya besar).
     transcode_sub: bool = False
@@ -67,6 +69,7 @@ class CameraPatch(_Model):
     locked_private: bool | None = None
     lat: float | None = None
     lng: float | None = None
+    heading: int | None = None
     order: int | None = None
     transcode_sub: bool | None = None
     telegram_topic: int | None = None

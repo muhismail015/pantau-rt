@@ -1,6 +1,7 @@
-import { Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
+import { CornersOut, DownloadSimple, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { OsdLabel } from '../../../components/OsdLabel'
+import { downloadFile, fileName, toggleFullscreen, unlockOrientationOnExit } from '../../../lib/media'
 import { labelText, timeIn, type RecordingEvent } from '../../../lib/recordings'
 
 export const PHOTO_MS = 3000
@@ -117,7 +118,10 @@ export function Player(props: Props) {
   const [attempt, setAttempt] = useState(0)
   const [refreshedFor, setRefreshedFor] = useState<string | null>(null)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const src = event ? (event.video ?? event.photo ?? '') : ''
+
+  useEffect(() => unlockOrientationOnExit(), [])
 
   async function handleError() {
     if (!event) return
@@ -138,10 +142,22 @@ export function Player(props: Props) {
 
   const failed = failedSrc === src
   const time = timeIn(event.at, tz)
+  const current = event
+
+  function download() {
+    const at = new Date(current.at)
+    if (current.video) downloadFile(current.video, fileName(cameraName, at, 'mp4'))
+    else if (current.photo) downloadFile(current.photo, fileName(cameraName, at, 'jpg'))
+  }
+
+  function fullscreen() {
+    const el = stageRef.current
+    if (el) void toggleFullscreen(el, el.querySelector('video'))
+  }
 
   return (
     <div className="space-y-2">
-      <div className="relative aspect-video w-full overflow-hidden rounded-md bg-black">
+      <div ref={stageRef} className="relative aspect-video w-full overflow-hidden rounded-md bg-black [&:fullscreen]:rounded-none">
         <Stage
           key={`${src}|${attempt}`}
           event={event}
@@ -151,7 +167,7 @@ export function Player(props: Props) {
           onError={handleError}
           onPlayingChange={onPlayingChange}
         />
-        <div className="pointer-events-none absolute right-2 top-2 max-w-[calc(100%-1rem)]">
+        <div className="pointer-events-none absolute right-1.5 top-1.5 max-w-[calc(100%-0.75rem)]">
           <OsdLabel name={cameraName} time={new Date(event.at)} />
         </div>
         {failed && (
@@ -203,6 +219,21 @@ export function Player(props: Props) {
           <span className="font-osd text-base text-teks">{time}</span> · {labelText(event.label)}
           {!event.video && ' · foto saja'}
         </p>
+        <div className="ml-auto flex gap-2">
+          <button
+            type="button"
+            onClick={download}
+            disabled={!event.video && !event.photo}
+            aria-label={event.video ? 'Unduh video' : 'Unduh foto'}
+            title={event.video ? 'Unduh video' : 'Unduh foto'}
+            className={ctrl}
+          >
+            <DownloadSimple size={18} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={fullscreen} aria-label="Layar penuh" title="Layar penuh" className={ctrl}>
+            <CornersOut size={18} aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
   )

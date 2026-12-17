@@ -72,3 +72,37 @@
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }
 }
+
+/* Ikon kamera peta: kotaknya besar untuk kerucut pandang, tapi hanya lingkarannya yang menangkap klik/seret. */
+.leaflet-container .leaflet-marker-icon.pantau-pin {
+  pointer-events: none;
+}
+.leaflet-container .leaflet-marker-icon.pantau-pin .pantau-pin-hit {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Popup peta bergaya gelap seperti aplikasi, karena isinya pemutar kamera. */
+.leaflet-container .pantau-popup .leaflet-popup-content-wrapper,
+.leaflet-container .pantau-popup .leaflet-popup-tip {
+  background: var(--color-permukaan);
+  color: var(--color-teks);
+  border: 1px solid var(--color-garis);
+}
+.leaflet-container .pantau-popup .leaflet-popup-content-wrapper {
+  border-radius: 0.5rem;
+}
+.leaflet-container .pantau-popup .leaflet-popup-content {
+  margin: 0.75rem;
+  width: auto !important;
+}
+.leaflet-container .pantau-popup .leaflet-popup-content a:not(.leaflet-popup-close-button) {
+  color: var(--color-lampu);
+}
+.leaflet-container .pantau-popup a.leaflet-popup-close-button {
+  color: var(--color-teks-redup);
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.25rem;
+  line-height: 2rem;
+}

@@ -77,6 +77,14 @@ describe('api', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ lat: null, lng: null })
   })
 
+  it('setCameraLocation dengan arah ikut mengirim heading', async () => {
+    const fn = mockFetch(async () => new Response(JSON.stringify(cam), { status: 200 }))
+    await setCameraLocation('a', { lat: 1, lng: 2 }, 90)
+    expect(JSON.parse(String(fn.mock.calls[0][1]?.body))).toEqual({ lat: 1, lng: 2, heading: 90 })
+    await setCameraLocation('a', { lat: 1, lng: 2 })
+    expect(JSON.parse(String(fn.mock.calls[1][1]?.body))).toEqual({ lat: 1, lng: 2 })
+  })
+
   it('403 memakai pesan detail dari server', async () => {
     mockFetch(async () => new Response(JSON.stringify({ detail: 'Atur titik khusus admin' }), { status: 403 }))
     await expect(setCameraLocation('a', { lat: 1, lng: 2 })).rejects.toMatchObject({

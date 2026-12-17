@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
@@ -86,6 +86,30 @@ async function search(text: string) {
 const draft = () => screen.queryAllByTestId('marker').find((m) => m.dataset.title === 'Titik sementara')
 
 describe('Peta', () => {
+  it('popup titik berisi pratinjau kamera dengan tombol putar', () => {
+    renderPeta(null, [cam('musholla-depan', 'Musholla depan', [-6.2, 106.8])])
+    expect(screen.getByRole('button', { name: 'Putar Musholla depan' })).toBeInTheDocument()
+    expect(screen.getByText('Menyala')).toBeInTheDocument()
+  })
+
+  it('kamera bertitik yang dipilih bisa diatur arahnya lalu disimpan', async () => {
+    const placed = { ...cam('musholla-depan', 'Musholla depan', [-6.2, 106.8]), heading: null }
+    setCameraLocation.mockResolvedValue({ ...placed, heading: 90 })
+    await startPlacing([placed], /Musholla depan/)
+    const slider = screen.getByRole('slider', { name: 'Arah kamera' })
+    expect(screen.getByText(/0° · Utara/)).toBeInTheDocument()
+    fireEvent.change(slider, { target: { value: '90' } })
+    expect(screen.getByText(/90° · Timur/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan arah' }))
+    expect(setCameraLocation).toHaveBeenCalledWith('musholla-depan', { lat: -6.2, lng: 106.8 }, 90)
+    expect(replace).toHaveBeenCalledWith({ ...placed, heading: 90 })
+  })
+
+  it('kamera tanpa titik belum bisa diatur arahnya', async () => {
+    await startPlacing([cam('musholla-depan', 'Musholla depan')], /Musholla depan/)
+    expect(screen.queryByRole('slider', { name: 'Arah kamera' })).not.toBeInTheDocument()
+  })
+
   it('tanpa login tidak punya tombol Atur titik', () => {
     renderPeta(null, [cam('musholla-depan', 'Musholla depan')])
     expect(screen.queryByRole('button', { name: 'Atur titik' })).not.toBeInTheDocument()

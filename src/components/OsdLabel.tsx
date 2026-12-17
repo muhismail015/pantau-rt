@@ -26,7 +26,7 @@ export function OsdLabel({ name, time, live = false, className = '' }: Props) {
   const shown = live ? now : time
   return (
     <span
-      className={`inline-flex flex-wrap items-baseline gap-x-3 rounded-sm bg-black/60 px-2 py-1 font-osd text-xs leading-tight text-white ${className}`}
+      className={`inline-flex flex-wrap items-baseline gap-x-2 rounded-sm bg-black/45 px-1 py-px font-osd text-[10px] leading-tight text-white/90 ${className}`}
     >
       <span className="font-medium">{name.toUpperCase()}</span>
       {shown && <time dateTime={shown.toISOString()}>{formatOsdTime(shown)}</time>}

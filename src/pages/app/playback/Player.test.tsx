@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RecordingEvent } from '../../../lib/recordings'
 import { Player } from './Player'
 
+const media = vi.hoisted(() => ({ downloadFile: vi.fn(), toggleFullscreen: vi.fn() }))
+vi.mock('../../../lib/media', async (orig) => ({ ...(await orig<typeof import('../../../lib/media')>()), ...media }))
+
 const photo: RecordingEvent = {
   at: '2026-12-17T02:00:05+00:00', label: 'person', photo: '/p/1', thumb: '/t/1', video: null, duration: null,
 }
@@ -109,5 +112,23 @@ describe('Player autoplay', () => {
     await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(2))
     expect(el.muted).toBe(true)
     play.mockRestore()
+  })
+
+  it('unduh video memakai berkas klip dengan nama kamera dan waktu kejadian', () => {
+    setup(video)
+    fireEvent.click(screen.getByRole('button', { name: 'Unduh video' }))
+    expect(media.downloadFile).toHaveBeenCalledWith('/v/2', expect.stringMatching(/^pantau-musholla-depan-20261217-\d{6}\.mp4$/))
+  })
+
+  it('kejadian tanpa video mengunduh fotonya', () => {
+    setup(photo)
+    fireEvent.click(screen.getByRole('button', { name: 'Unduh foto' }))
+    expect(media.downloadFile).toHaveBeenCalledWith('/p/1', expect.stringMatching(/\.jpg$/))
+  })
+
+  it('tombol layar penuh meminta layar penuh untuk kotak pemutar', () => {
+    setup(video)
+    fireEvent.click(screen.getByRole('button', { name: 'Layar penuh' }))
+    expect(media.toggleFullscreen).toHaveBeenCalledWith(expect.any(HTMLDivElement), expect.any(HTMLVideoElement))
   })
 })

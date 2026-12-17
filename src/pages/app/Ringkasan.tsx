@@ -109,7 +109,7 @@ export default function Ringkasan() {
                 </h2>
                 <div className="isolate h-[45dvh] min-h-64 overflow-hidden rounded-md border border-garis md:h-[52dvh]">
                   <Suspense fallback={<LoadingSkeleton variant="map" label="Memuat peta" />}>
-                    <PetaKamera cameras={cameras.data} fallback={config.map} />
+                    <PetaKamera cameras={cameras.data} fallback={config.map} entry={config.entry} />
                   </Suspense>
                 </div>
                 {unplaced > 0 && <p className="text-sm text-teks-redup">{unplaced} kamera belum ditandai di peta.</p>}

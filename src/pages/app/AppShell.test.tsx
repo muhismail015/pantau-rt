@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -44,7 +44,7 @@ describe('AppShell', () => {
   it('navigasi publik tiga tujuan: peta sudah ada di Ringkasan', () => {
     renderAt('/app')
     const nav = screen.getByRole('navigation', { name: 'Menu utama' })
-    const links = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))
+    const links = Array.from(nav.querySelectorAll('ul a')).map((a) => a.getAttribute('href'))
     expect(links).toEqual(['/app', '/app/live', '/app/playback'])
     expect(nav.querySelector('ul')).toHaveClass('grid-cols-3')
   })
@@ -82,17 +82,17 @@ describe('AppShell', () => {
     asViewer('ibu', 'admin')
     renderAt('/app')
     const nav = screen.getByRole('navigation', { name: 'Menu utama' })
-    const links = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))
+    const links = Array.from(nav.querySelectorAll('ul a')).map((a) => a.getAttribute('href'))
     expect(links).toEqual(['/app', '/app/peta', '/app/live', '/app/playback', '/app/kelola'])
     expect(nav.querySelector('ul')).toHaveClass('grid-cols-5')
-    expect(screen.getByText('ibu (admin)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Akun ibu' })).toHaveTextContent('I')
   })
 
   it('akun login: menu Peta ada dan tautan aktif ditandai aria-current', () => {
     asViewer('ayah', 'user')
     renderAt('/app/peta')
     const nav = screen.getByRole('navigation', { name: 'Menu utama' })
-    const links = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))
+    const links = Array.from(nav.querySelectorAll('ul a')).map((a) => a.getAttribute('href'))
     expect(links).toEqual(['/app', '/app/peta', '/app/live', '/app/playback'])
     expect(nav.querySelector('ul')).toHaveClass('grid-cols-4')
     expect(screen.getByRole('link', { name: 'Peta' })).toHaveAttribute('aria-current', 'page')
@@ -103,8 +103,11 @@ describe('AppShell', () => {
   it('user biasa tanpa Kelola, Keluar mengakhiri sesi', async () => {
     asViewer('ayah', 'user')
     renderAt('/app')
-    expect(screen.getByText('ayah')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Kelola' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Keluar' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Akun ayah' }))
+    expect(screen.getByText('ayah')).toBeInTheDocument()
+    expect(screen.getByText('Anggota')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Keluar' }))
     expect(signOut).toHaveBeenCalled()
     expect(await screen.findByText('halaman awal')).toBeInTheDocument()
@@ -117,5 +120,51 @@ describe('AppShell', () => {
       window.dispatchEvent(new CustomEvent('pantau:session-expired', { detail: 'Sesi berakhir, silakan masuk lagi' }))
     })
     expect(await screen.findByText('halaman awal')).toBeInTheDocument()
+  })
+
+  it('logo menuju Ringkasan, bukan halaman login', () => {
+    asViewer('ayah', 'user')
+    renderAt('/app/live')
+    expect(screen.getByRole('link', { name: 'Pantau RT, ke Ringkasan' })).toHaveAttribute('href', '/app')
+  })
+
+  it('menu akun tertutup lagi dengan Escape', async () => {
+    asViewer('ibu', 'admin')
+    renderAt('/app')
+    const btn = screen.getByRole('button', { name: 'Akun ibu' })
+    await userEvent.click(btn)
+    expect(btn).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Admin')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: 'Keluar' })).toBeNull()
+  })
+
+  it('sidebar bisa diciutkan dan pilihannya diingat', async () => {
+    localStorage.removeItem('pantau.sidebar.collapsed')
+    renderAt('/app')
+    const toggle = screen.getByRole('button', { name: 'Ciutkan menu' })
+    expect(toggle).not.toHaveTextContent('Ciutkan menu')
+    // Di header, sebelum logo, supaya posisinya tetap saat sidebar dibuka/ditutup.
+    expect(toggle.closest('header')).not.toBeNull()
+    await userEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Lebarkan menu' })).toHaveAttribute('aria-expanded', 'false')
+    expect(localStorage.getItem('pantau.sidebar.collapsed')).toBe('true')
+    // Label tetap ada untuk pembaca layar walau disembunyikan.
+    expect(screen.getByRole('link', { name: 'Ringkasan' })).toBeInTheDocument()
+  })
+
+  it('halaman awal lewat menu akun, bukan tautan lepas di sidebar; ada nama pembuat', async () => {
+    asViewer('ayah', 'user')
+    renderAt('/app')
+    const nav = screen.getByRole('navigation', { name: 'Menu utama' })
+    expect(within(nav).queryByRole('link', { name: 'Halaman awal' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Akun ayah' }))
+    expect(screen.getByRole('link', { name: 'Halaman awal' })).toHaveAttribute('href', '/')
+    const credits = screen.getAllByText(
+      (_, el) => el?.tagName === 'P' && /^Created, Maintained & Developed by Muh\.Ismail with/.test(el.textContent ?? ''),
+    )
+    expect(credits.length).toBeGreaterThan(0)
+    expect(credits[0]).toHaveTextContent(/with coffee$/)
   })
 })

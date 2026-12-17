@@ -1,5 +1,5 @@
-import { FilmStrip, GearSix, House, MapPin, SignOut, VideoCamera, type Icon } from '@phosphor-icons/react'
-import { useEffect } from 'react'
+import { Coffee, FilmStrip, GearSix, House, MapPin, SidebarSimple, SignOut, VideoCamera, type Icon } from '@phosphor-icons/react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { Logo } from '../../components/Logo'
 import { StateMessage } from '../../components/StateMessage'
@@ -7,6 +7,7 @@ import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { SESSION_EXPIRED_EVENT } from '../../lib/api'
 import { signOut } from '../../lib/auth'
 import { useCameras, useConfig } from '../../lib/useApi'
+import { AccountMenu } from './AccountMenu'
 import type { AppData } from './context'
 
 type NavItem = { to: string; label: string; icon: Icon; end?: boolean }
@@ -20,11 +21,31 @@ const NAV: NavItem[] = [
 const ADMIN_NAV: NavItem = { to: '/app/kelola', label: 'Kelola', icon: GearSix }
 // Kelas ditulis utuh agar terbaca Tailwind.
 const GRID_COLS: Record<number, string> = { 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' }
+const COLLAPSED_KEY = 'pantau.sidebar.collapsed'
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function Credit({ className = '' }: { className?: string }) {
+  return (
+    <p className={`text-xs leading-relaxed text-teks-redup ${className}`}>
+      Created, Maintained &amp; Developed by <span className="text-teks">Muh.Ismail</span> with{' '}
+      <Coffee size={14} weight="fill" aria-hidden="true" className="inline-block -translate-y-px text-lampu" />
+      <span className="sr-only">coffee</span>
+    </p>
+  )
+}
 
 export default function AppShell() {
   const config = useConfig()
   const cameras = useCameras()
   const navigate = useNavigate()
+  const [collapsed, setCollapsed] = useState(readCollapsed)
   const viewer = config.state === 'ready' ? config.data.viewer : null
   // Pengunjung publik melihat peta di Ringkasan; /app/peta tetap bisa dibuka dari tautan lama.
   const nav = !viewer ? NAV.filter((n) => n.to !== '/app/peta') : viewer.role === 'admin' ? [...NAV, ADMIN_NAV] : NAV
@@ -43,48 +64,70 @@ export default function AppShell() {
     navigate('/')
   }
 
+  function toggleCollapsed() {
+    const next = !collapsed
+    setCollapsed(next)
+    try {
+      localStorage.setItem(COLLAPSED_KEY, String(next))
+    } catch {
+      // Penyimpanan diblokir: pilihan berlaku sampai halaman ditutup.
+    }
+  }
+
+  // Label tetap di pohon aksesibilitas saat diciutkan; hanya memudar supaya ikon tidak bergeser.
+  const fade = `whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none ${collapsed ? 'md:opacity-0' : ''}`
   const exitClass = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-teks-redup hover:text-teks'
 
   return (
-    <div className="min-h-dvh bg-malam text-teks md:grid md:grid-cols-[13rem_1fr]">
+    <div
+      className={`min-h-dvh bg-malam text-teks md:grid md:transition-[grid-template-columns] md:duration-200 md:ease-out motion-reduce:transition-none ${
+        collapsed ? 'md:grid-cols-[4.5rem_1fr]' : 'md:grid-cols-[13rem_1fr]'
+      }`}
+    >
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-garis bg-malam/95 px-4 backdrop-blur md:col-span-2 md:px-5">
-        <Link to="/" aria-label="Pantau RT, halaman awal" className="shrink-0 rounded-sm">
-          <Logo variant="dark" withWordmark className="h-7 w-auto" />
-        </Link>
+        <div className="flex shrink-0 items-center gap-1 md:-ml-2.5">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? 'Lebarkan menu' : 'Ciutkan menu'}
+            aria-expanded={!collapsed}
+            aria-controls="menu-utama"
+            title={collapsed ? 'Lebarkan menu' : 'Ciutkan menu'}
+            className="hidden size-11 cursor-pointer items-center justify-center rounded-md text-teks-redup hover:bg-permukaan hover:text-teks md:flex"
+          >
+            <SidebarSimple size={22} weight={collapsed ? 'regular' : 'fill'} aria-hidden="true" />
+          </button>
+          <Link to="/app" aria-label="Pantau RT, ke Ringkasan" className="rounded-sm">
+            <Logo variant="dark" withWordmark className="h-7 w-auto" />
+          </Link>
+        </div>
         <div className="flex min-w-0 items-center gap-2 text-sm">
           {viewer ? (
-            <span className="min-w-0 max-w-[7.5rem] truncate font-medium text-teks sm:max-w-[12rem]">
-              {viewer.role === 'admin' ? `${viewer.username} (admin)` : viewer.username}
-            </span>
+            <AccountMenu username={viewer.username} role={viewer.role} onLogout={logout} />
           ) : (
-            <span className="whitespace-nowrap rounded-md border border-garis px-2.5 py-1 text-teks-redup">Mode publik</span>
-          )}
-          {viewer ? (
-            <button type="button" onClick={logout} className={`${exitClass} cursor-pointer`}>
-              <SignOut size={18} aria-hidden="true" />
-              <span className="max-[359px]:sr-only">Keluar</span>
-            </button>
-          ) : (
-            <Link to="/" className={exitClass}>
-              <SignOut size={18} aria-hidden="true" />
-              <span className="max-[359px]:sr-only">Keluar</span>
-            </Link>
+            <>
+              <span className="whitespace-nowrap rounded-md border border-garis px-2.5 py-1 text-teks-redup">Mode publik</span>
+              <Link to="/" className={exitClass}>
+                <SignOut size={18} aria-hidden="true" />
+                <span className="max-[359px]:sr-only">Keluar</span>
+              </Link>
+            </>
           )}
         </div>
       </header>
 
       <nav
+        id="menu-utama"
         aria-label="Menu utama"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-garis bg-permukaan md:sticky md:top-14 md:h-[calc(100dvh-3.5rem)] md:border-t-0 md:border-r md:bg-malam md:py-4"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-garis bg-permukaan md:sticky md:top-14 md:flex md:h-[calc(100dvh-3.5rem)] md:flex-col md:overflow-hidden md:border-t-0 md:border-r md:bg-malam md:pt-4"
       >
-        <ul
-          className={`grid h-14 ${GRID_COLS[nav.length]} md:flex md:h-auto md:flex-col md:gap-1 md:px-3`}
-        >
+        <ul className={`grid h-14 ${GRID_COLS[nav.length]} md:flex md:h-auto md:flex-col md:gap-1 md:px-3`}>
           {nav.map(({ to, label, icon: IconC, end }) => (
             <li key={to} className="contents md:block">
               <NavLink
                 to={to}
                 end={end}
+                title={collapsed ? label : undefined}
                 className={({ isActive }) =>
                   `relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs md:flex-row md:justify-start md:gap-3 md:rounded-md md:px-3 md:py-2.5 md:text-sm ${
                     isActive
@@ -95,14 +138,20 @@ export default function AppShell() {
               >
                 {({ isActive }) => (
                   <>
-                    <IconC size={22} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
-                    {label}
+                    <IconC size={22} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" className="shrink-0" />
+                    <span className={fade}>{label}</span>
                   </>
                 )}
               </NavLink>
             </li>
           ))}
         </ul>
+
+        <Credit
+          className={`mt-auto hidden w-52 shrink-0 border-t border-garis px-6 py-4 transition-[opacity,visibility] duration-200 motion-reduce:transition-none md:block ${
+            collapsed ? 'invisible opacity-0' : ''
+          }`}
+        />
       </nav>
 
       <main className="min-w-0 px-4 pb-24 pt-5 md:px-8 md:pb-10 md:pt-7">
@@ -116,6 +165,9 @@ export default function AppShell() {
           />
         )}
         {config.state === 'ready' && <Outlet context={{ config: config.data, cameras } satisfies AppData} />}
+        <footer className="mt-10 text-center md:hidden">
+          <Credit />
+        </footer>
       </main>
     </div>
   )
