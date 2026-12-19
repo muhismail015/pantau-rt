@@ -41,7 +41,8 @@ if [ ! -f "$ENV_FILE" ]; then
       "DOKPLOY_URL=http://localhost:3000" \
       "DOKPLOY_API_KEY=$api_key" \
       "DOKPLOY_COMPOSE_ID=$compose_id" \
-      "GITHUB_TOKEN=" > "$ENV_FILE"
+      "GITHUB_TOKEN=" \
+      "PANTAU_URL=https://pantau.mismail.my.id" > "$ENV_FILE"
   )
   echo "Konfigurasi disimpan di $ENV_FILE (hanya bisa dibaca root)."
 else

@@ -78,6 +78,18 @@ Service berjalan sebagai user `dokploy` tanpa akses tulis ke sistem selain `/var
 
 Kalau skripnya diperbarui di repo, jalankan lagi dua baris di atas; konfigurasi lama dipakai, tidak ditanya ulang. Untuk mengganti API key: `sudo nano /etc/pantau-deploy.env`.
 
+### Status deploy di halaman GitHub (opsional)
+
+Tanpa token, bagian **Deployments** di halaman repo tidak tahu apa-apa soal deploy di Dokploy. Dengan token, pengecek mencatat tiap deploy di sana: kuning saat Dokploy membangun, hijau (dengan link ke situs) saat selesai, merah kalau build di Dokploy gagal.
+
+1. GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. Isi: nama `pantau-deploy`, **Expiration** sesuai selera (catat tanggalnya), **Repository access → Only select repositories → pantau-rt**.
+3. **Permissions → Repository permissions**: **Deployments: Read and write**, **Actions: Read-only**, **Contents: Read-only**. Lainnya biarkan.
+4. Generate, salin tokennya (`github_pat_...`, hanya tampil sekali).
+5. Di server: `sudo nano /etc/pantau-deploy.env`, isi `GITHUB_TOKEN=` dengan token tadi dan tambahkan baris `PANTAU_URL=https://pantau.mismail.my.id`. Simpan.
+
+Tidak perlu restart; putaran berikutnya langsung memakainya. Laporan dibuat mulai deploy berikutnya. Kalau token salah atau kedaluwarsa, deploy tetap jalan; log menulis `laporan ke GitHub gagal: ...`.
+
 ## 4. Coba
 
 1. Push perubahan kecil ke `main`.
@@ -98,6 +110,7 @@ Lihat log: `journalctl -u pantau-deploy -n 50 --no-pager`.
 | `Dokploy menolak deploy ...: HTTP 400/404` | `DOKPLOY_COMPOSE_ID` salah |
 | `Tidak bisa menghubungi http://localhost:3000/...` | Dokploy di server sedang mati |
 | `GitHub menjawab HTTP 403 API rate limit exceeded` | Batas 60 permintaan/jam tanpa token terlampaui (misalnya ada program lain di jaringan rumah yang memakai API GitHub). Isi `GITHUB_TOKEN` di `/etc/pantau-deploy.env` dengan fine-grained token tanpa izin apa pun |
+| `laporan ke GitHub gagal: GitHub menjawab HTTP 401/403 ...` | `GITHUB_TOKEN` kedaluwarsa atau tanpa izin Deployments. Deploy tetap jalan, hanya status di GitHub yang tidak diperbarui |
 | `... tidak punya run CI, dilewati` | Commit di-push dengan `[skip ci]` atau workflow dimatikan |
 | Log bilang deploy diminta, tapi situs tidak berubah | Lihat log di tab Deployments Dokploy; biasanya build image gagal |
 | Login gagal di domain publik | `pantau.mismail.my.id` belum masuk Authorized domains Firebase |
