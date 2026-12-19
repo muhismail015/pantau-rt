@@ -2,6 +2,7 @@ import { CaretLeft, CaretRight, FilmStrip, ImageBroken, X } from '@phosphor-icon
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { StateMessage } from '../../components/StateMessage'
+import { LabelBadge } from '../../components/LabelBadge'
 import { LazyThumb } from '../../components/LazyThumb'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { ApiError } from '../../lib/api'
@@ -129,9 +130,8 @@ function EventRow({ event, tz, active, onPick }: { event: RecordingEvent; tz: st
         )}
         <span className="min-w-0 flex-1">
           <span className={`block font-osd text-base ${active ? 'text-lampu' : 'text-teks'}`}>{time}</span>
-          <span className="block text-sm text-teks-redup">
-            <span>{labelText(event.label)}</span>
-            <span aria-hidden="true"> · </span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-teks-redup">
+            <LabelBadge label={event.label} />
             <span className="whitespace-nowrap">{kind}</span>
           </span>
         </span>
@@ -335,6 +335,7 @@ function Day({ data, cameraName, isAdmin, tz, labelParam, onLabels, onReload, on
   )
   const chrono = useMemo(() => chronological(visible), [visible])
   const seconds = useMemo(() => chrono.map((e) => secondOfDay(e.at, tz)), [chrono, tz])
+  const timelineLabels = useMemo(() => chrono.map((e) => e.label), [chrono])
   // Kejadian dipegang lewat identitasnya, bukan indeks: data yang dimuat ulang bisa bertambah di depan.
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -455,6 +456,7 @@ function Day({ data, cameraName, isAdmin, tz, labelParam, onLabels, onReload, on
         <>
           <Timeline
             seconds={seconds}
+            labels={timelineLabels}
             current={index}
             onPick={(i) => pick(chrono[i])}
             onCluster={(indices) => setCluster(indices.map((i) => chrono[i]))}

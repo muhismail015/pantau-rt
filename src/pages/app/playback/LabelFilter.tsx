@@ -1,3 +1,4 @@
+import { labelStyle, withAlpha } from '../../../lib/labels'
 import { labelFromKey, labelText } from '../../../lib/recordings'
 
 type Option = { key: string; count: number }
@@ -34,10 +35,23 @@ export function LabelFilter({ options, selected, onChange }: Props) {
       </button>
       {options.map(({ key, count }) => {
         const pressed = selected.includes(key)
+        const { color, icon: IconC } = labelStyle(labelFromKey(key))
+        // Belum dipilih: tint tipis dan ikon berwarna. Dipilih: diisi penuh warna labelnya.
+        const style = pressed
+          ? { backgroundColor: color, borderColor: color }
+          : { color, backgroundColor: withAlpha(color, 0.1), borderColor: withAlpha(color, 0.38) }
         return (
-          <button key={key} type="button" aria-pressed={pressed} onClick={() => toggle(key)} className={`${chip} ${pressed ? on : off}`}>
+          <button
+            key={key}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => toggle(key)}
+            style={style}
+            className={`${chip} ${pressed ? 'font-semibold text-malam' : 'hover:brightness-125'}`}
+          >
+            <IconC size={16} weight="bold" aria-hidden="true" />
             {name(key)}{' '}
-            <span className={`font-osd ${pressed ? 'text-malam' : 'text-teks-redup'}`}>{count}</span>
+            <span className={`font-osd ${pressed ? 'text-malam/80' : 'opacity-75'}`}>{count}</span>
           </button>
         )
       })}

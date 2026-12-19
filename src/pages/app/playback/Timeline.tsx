@@ -1,10 +1,13 @@
 import { MagnifyingGlassMinus, MagnifyingGlassPlus } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { labelColor } from '../../../lib/labels'
 import { clock, indicesNear, nearestIndex, ZOOMS } from '../../../lib/timeline'
 
 type Props = {
   /** Detik dalam hari tiap kejadian, urut naik. */
   seconds: number[]
+  /** Label tiap kejadian (sejajar dengan seconds), untuk mewarnai penanda. */
+  labels?: (string | null)[]
   /** Indeks kejadian yang sedang dipilih, -1 bila belum ada. */
   current: number
   onPick: (index: number) => void
@@ -24,7 +27,7 @@ const TICK_EVERY: Record<number, number> = { 86400: 3 * 3600, 21600: 3600, 3600:
 const zoomBtn =
   'inline-flex size-11 cursor-pointer items-center justify-center rounded-md border border-garis text-teks hover:border-lampu hover:text-lampu active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-garis disabled:hover:text-teks'
 
-export function Timeline({ seconds, current, onPick, onCluster }: Props) {
+export function Timeline({ seconds, labels, current, onPick, onCluster }: Props) {
   const [zoom, setZoom] = useState(0)
   const [dragSec, setDragSec] = useState<number | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -35,14 +38,27 @@ export function Timeline({ seconds, current, onPick, onCluster }: Props) {
 
   const bars = useMemo(() => {
     const size = span / BUCKETS
-    const counts = new Map<number, number>()
-    for (const s of seconds) {
+    // Per ember: jumlah kejadian dan hitungan tiap label; warna penanda = label terbanyak.
+    const buckets = new Map<number, { n: number; byLabel: Map<string, number> }>()
+    seconds.forEach((s, i) => {
       const b = Math.floor(s / size)
-      counts.set(b, (counts.get(b) ?? 0) + 1)
-    }
-    const max = Math.max(1, ...counts.values())
-    return [...counts].map(([b, n]) => ({ left: ((b * size) / DAY) * 100, width: (size / DAY) * 100, height: 35 + 65 * (n / max) }))
-  }, [seconds, span])
+      const entry = buckets.get(b) ?? { n: 0, byLabel: new Map<string, number>() }
+      entry.n += 1
+      const key = labels?.[i] ?? ''
+      entry.byLabel.set(key, (entry.byLabel.get(key) ?? 0) + 1)
+      buckets.set(b, entry)
+    })
+    const max = Math.max(1, ...[...buckets.values()].map((e) => e.n))
+    return [...buckets].map(([b, { n, byLabel }]) => {
+      const top = [...byLabel].reduce((a, c) => (c[1] > a[1] ? c : a))[0]
+      return {
+        left: ((b * size) / DAY) * 100,
+        width: (size / DAY) * 100,
+        height: 35 + 65 * (n / max),
+        label: labels ? top : null,
+      }
+    })
+  }, [seconds, labels, span])
 
   // Jaga penanda posisi tetap terlihat saat diperbesar atau saat pemutar pindah kejadian.
   useEffect(() => {
@@ -116,8 +132,14 @@ export function Timeline({ seconds, current, onPick, onCluster }: Props) {
             {bars.map((b) => (
               <span
                 key={b.left}
-                className="absolute bottom-0 rounded-t-[1px] bg-lampu/70"
-                style={{ left: `${b.left}%`, width: `max(2px, ${b.width}%)`, height: `${b.height}%` }}
+                data-bar={b.label ?? ''}
+                className={`absolute bottom-0 rounded-t-[1px] opacity-80 ${b.label === null ? 'bg-lampu' : ''}`}
+                style={{
+                  left: `${b.left}%`,
+                  width: `max(2px, ${b.width}%)`,
+                  height: `${b.height}%`,
+                  ...(b.label !== null && { backgroundColor: labelColor(b.label || null) }),
+                }}
               />
             ))}
             {headSec !== null && (

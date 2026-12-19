@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { CameraPlayer } from '../../../components/CameraPlayer'
 import type { Camera, Entry } from '../../../lib/api'
 import { statusText } from './pin'
+import { shieldMapClicks } from './shieldMapClicks'
 
 type Props = {
   camera: Camera
@@ -18,7 +19,14 @@ type Props = {
  */
 export function KameraPopup({ camera, entry, extra }: Props) {
   return (
-    <Popup className="pantau-popup" minWidth={220} maxWidth={360} autoPanPaddingTopLeft={[56, 16]} autoPanPaddingBottomRight={[16, 16]}>
+    <Popup
+      className="pantau-popup"
+      minWidth={220}
+      maxWidth={360}
+      autoPanPaddingTopLeft={[56, 16]}
+      autoPanPaddingBottomRight={[16, 16]}
+      eventHandlers={{ add: (e) => shieldMapClicks((e.target as { getElement(): HTMLElement | undefined }).getElement()) }}
+    >
       <div className="w-[min(20rem,calc(100vw-8.5rem))] space-y-2 font-sans">
         <div className="flex items-baseline justify-between gap-3 pr-5">
           <p className="text-sm font-semibold text-teks">{camera.name}</p>

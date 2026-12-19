@@ -1,8 +1,9 @@
 import { ImageBroken } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { LabelBadge } from '../../../components/LabelBadge'
 import { LazyThumb } from '../../../components/LazyThumb'
-import { getRecordingSummary, labelText, timeIn, type RecordingSummary } from '../../../lib/recordings'
+import { getRecordingSummary, timeIn, type RecordingSummary } from '../../../lib/recordings'
 
 /** Jumlah kejadian dan foto terbaru dari rekaman Telegram. Tidak tampil sebelum rekaman tersambung. */
 export function RekamanRingkas({ timeZone }: { timeZone: string }) {
@@ -57,8 +58,9 @@ export function RekamanRingkas({ timeZone }: { timeZone: string }) {
                     </div>
                   )}
                   <p className="mt-1.5 truncate text-sm font-medium text-teks group-hover:text-lampu">{item.cameraName}</p>
-                  <p className="text-sm text-teks-redup">
-                    <span className="font-osd">{time}</span> · <span>{labelText(item.label)}</span>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-teks-redup">
+                    <span className="font-osd">{time}</span>
+                    <LabelBadge label={item.label} />
                   </p>
                 </Link>
               </li>

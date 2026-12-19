@@ -35,4 +35,13 @@ describe('LabelFilter', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Semua' }))
     expect(onChange).toHaveBeenLastCalledWith([])
   })
+
+  it('chip memakai warna labelnya; terpilih diisi warna itu', () => {
+    render(<LabelFilter options={OPTIONS} selected={['car']} onChange={vi.fn()} />)
+    const mobil = screen.getByRole('button', { name: 'Mobil 31' })
+    const orang = screen.getByRole('button', { name: 'Orang 412' })
+    expect(mobil.style.backgroundColor).not.toBe('')
+    expect(orang.style.color).not.toBe('')
+    expect(mobil.style.backgroundColor).not.toBe(orang.style.backgroundColor)
+  })
 })

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { labelColor } from '../../../lib/labels'
 import { Timeline } from './Timeline'
 
 function setup(seconds: number[], current = 0, width = 1000) {
@@ -67,5 +68,24 @@ describe('Timeline', () => {
     fireEvent.click(zoomIn)
     expect(zoomIn).toBeDisabled()
     expect(screen.getByText('Rentang 1 jam')).toBeInTheDocument()
+  })
+
+  it('penanda diwarnai sesuai label terbanyak di titik itu', () => {
+    render(
+      <Timeline
+        seconds={[3600, 43200, 43201, 43202]}
+        labels={['car', 'person', 'person', 'motorcycle']}
+        current={0}
+        onPick={vi.fn()}
+        onCluster={vi.fn()}
+      />,
+    )
+    const bars = [...screen.getByTestId('garis-waktu').querySelectorAll<HTMLElement>('[data-bar]')]
+    expect(bars.map((b) => b.dataset.bar)).toEqual(['car', 'person'])
+    const rgb = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16)
+      return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
+    }
+    expect(bars[0].style.backgroundColor).toBe(rgb(labelColor('car')))
   })
 })

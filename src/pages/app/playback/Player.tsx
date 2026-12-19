@@ -1,5 +1,6 @@
 import { CornersOut, DownloadSimple, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
+import { LabelBadge } from '../../../components/LabelBadge'
 import { OsdLabel } from '../../../components/OsdLabel'
 import { downloadFile, fileName, toggleFullscreen, unlockOrientationOnExit } from '../../../lib/media'
 import { labelText, timeIn, type RecordingEvent } from '../../../lib/recordings'
@@ -215,9 +216,10 @@ export function Player(props: Props) {
             <SkipForward size={18} weight="fill" aria-hidden="true" />
           </button>
         </div>
-        <p className="min-w-0 text-sm text-teks-redup">
-          <span className="font-osd text-base text-teks">{time}</span> · {labelText(event.label)}
-          {!event.video && ' · foto saja'}
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-teks-redup">
+          <span className="font-osd text-base text-teks">{time}</span>
+          <LabelBadge label={event.label} />
+          {!event.video && <span>foto saja</span>}
         </p>
         <div className="ml-auto flex gap-2">
           <button
