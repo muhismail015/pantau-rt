@@ -131,4 +131,9 @@ describe('Landing', () => {
     await userEvent.click(btn)
     expect(screen.getByRole('button', { name: 'Lanjutkan animasi' })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('menampilkan dukungan Suika Studio dengan tautan ke suikastd.dev', async () => {
+    renderLanding()
+    expect(await screen.findByRole('link', { name: 'Suika Studio' })).toHaveAttribute('href', 'https://www.suikastd.dev')
+  })
 })

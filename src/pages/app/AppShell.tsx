@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { Logo } from '../../components/Logo'
 import { StateMessage } from '../../components/StateMessage'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
+import { SuikaCredit } from '../../components/SuikaCredit'
 import { SESSION_EXPIRED_EVENT } from '../../lib/api'
 import { signOut } from '../../lib/auth'
 import { useCameras, useConfig } from '../../lib/useApi'
@@ -31,13 +32,16 @@ function readCollapsed(): boolean {
   }
 }
 
-function Credit({ className = '' }: { className?: string }) {
+function Credit({ className = '', centered = false }: { className?: string; centered?: boolean }) {
   return (
-    <p className={`text-xs leading-relaxed text-teks-redup ${className}`}>
-      Created, Maintained &amp; Developed by <span className="text-teks">Muh.Ismail</span> with{' '}
-      <Coffee size={14} weight="fill" aria-hidden="true" className="inline-block -translate-y-px text-lampu" />
-      <span className="sr-only">coffee</span>
-    </p>
+    <div className={className}>
+      <p className="text-xs leading-relaxed text-teks-redup">
+        Created, Maintained &amp; Developed by <span className="text-teks">Muh.Ismail</span> with{' '}
+        <Coffee size={14} weight="fill" aria-hidden="true" className="inline-block -translate-y-px text-lampu" />
+        <span className="sr-only">coffee</span>
+      </p>
+      <SuikaCredit variant="dark" className={`mt-4 ${centered ? 'items-center' : ''}`} />
+    </div>
   )
 }
 
@@ -166,7 +170,7 @@ export default function AppShell() {
         )}
         {config.state === 'ready' && <Outlet context={{ config: config.data, cameras } satisfies AppData} />}
         <footer className="mt-10 text-center md:hidden">
-          <Credit />
+          <Credit centered />
         </footer>
       </main>
     </div>

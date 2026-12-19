@@ -1,8 +1,19 @@
 # Pantau RT
 
+![Pantau RT: miniatur gang dengan kamera di tiang lampu](public/og.png)
+
 *Pantau Tertib Aman Untuk Rukun Tetangga.* Alamat publik: https://pantau.mismail.my.id
 
-Website untuk melihat kamera CCTV lingkungan: live, peta titik kamera, dan (nanti) playback rekaman. Kamera musholla bisa dilihat publik, kamera rumah hanya dengan akun keluarga.
+Website untuk melihat kamera CCTV lingkungan. Kamera musholla bisa dilihat publik, kamera rumah hanya dengan akun keluarga.
+
+## Fitur
+
+- **Live**: putar kamera langsung (HLS di internet, WebRTC dan kualitas Utama di jaringan rumah), unduh snapshot, layar penuh yang memutar HP ke mendatar.
+- **Peta**: titik kamera berikon CCTV dengan kerucut arah pandang; klik titik untuk pratinjau dan putar langsung.
+- **Playback**: rekaman kejadian dari grup Telegram bot CCTV, dengan kalender, garis waktu yang bisa digeser dan diperbesar, filter label berwarna (orang, mobil, motor, ...), putar otomatis ke kejadian berikutnya, dan unduh video atau foto.
+- **Ringkasan**: status kamera, jumlah kejadian, dan rekaman terbaru.
+- **Kelola** (admin): kamera, akun keluarga beserta kamera yang boleh ditonton, dan status pemindaian rekaman.
+- **Login** dengan Firebase Auth dan Cloudflare Turnstile; tanpa login hanya kamera publik yang tampil.
 
 Desain lengkap ada di [design.md](design.md). Aturan kerja untuk agent ada di [agent.md](agent.md).
 
@@ -92,7 +103,7 @@ cd server/api
 
 Server Dokploy ada di rumah (192.168.100.127, satu jaringan dengan kamera), jadi MediaMTX bisa menarik RTSP langsung.
 
-1. Push repo ini (private) ke GitHub. Rahasia tidak ikut: `server/.env`, `server/secrets/`, dan volume data ada di `.gitignore`.
+1. Push repo ini ke GitHub (repo publik). Rahasia tidak ikut: `server/.env`, `server/secrets/`, dan volume data ada di `.gitignore`.
 2. Di Dokploy: **Create Service → Compose**, provider GitHub, branch `main`, **Compose Path** `./server/docker-compose.yml`.
 3. Tab **Environment**: isi sama seperti `server/.env`. Kunci Firebase masuk lewat `FIREBASE_SERVICE_ACCOUNT_JSON` (isi file JSON dalam satu baris), karena folder `secrets/` di server kosong.
 4. Jangan isi tab **Domains**. Akses publik lewat container `cloudflared`; di Cloudflare, `pantau.mismail.my.id` diarahkan ke `http://web:8080`.
@@ -109,3 +120,23 @@ Server Dokploy ada di rumah (192.168.100.127, satu jaringan dengan kamera), jadi
 - Port 8088 adalah pintu lokal (LAN): kualitas Utama dan WebRTC tersedia. Pintu publik lewat Cloudflare Tunnel memblokir kualitas Utama.
 - Tanpa kunci Firebase, Pantau RT tetap jalan dalam mode publik dan tombol login bertuliskan "Belum tersedia".
 - Setiap `--build` menambah cache Docker. Kalau disk mulai penuh, `docker builder prune` aman dijalankan.
+- Header keamanan (CSP dan lainnya) ada di [server/web/security-headers.conf](server/web/security-headers.conf). Mengubah skrip inline di `index.html` berarti memperbarui hash CSP di sana; tesnya gagal kalau lupa.
+
+---
+
+<p align="center">
+  Created, Maintained &amp; Developed by <strong>Muh.Ismail</strong> with ☕
+</p>
+
+<p align="center">Supported by</p>
+
+<p align="center">
+  <a href="https://github.com/SuikaStudio">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/suika-studio-dark.png">
+      <img src="docs/assets/suika-studio-light.png" alt="Suika Studio" width="160">
+    </picture>
+  </a>
+  <br>
+  <a href="https://www.suikastd.dev">Suika Studio</a> · <a href="https://www.suikastd.dev">suikastd.dev</a>
+</p>

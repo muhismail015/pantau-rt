@@ -166,5 +166,8 @@ describe('AppShell', () => {
     )
     expect(credits.length).toBeGreaterThan(0)
     expect(credits[0]).toHaveTextContent(/with coffee$/)
+    for (const link of screen.getAllByRole('link', { name: 'Suika Studio' })) {
+      expect(link).toHaveAttribute('href', 'https://www.suikastd.dev')
+    }
   })
 })

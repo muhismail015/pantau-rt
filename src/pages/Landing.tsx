@@ -2,6 +2,7 @@ import { Pause, Play } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Logo } from '../components/Logo'
+import { SuikaCredit } from '../components/SuikaCredit'
 import { getConfig, type AppConfig } from '../lib/api'
 import { signOut, warmAuth } from '../lib/auth'
 import { AlleyScene } from './landing/AlleyScene'
@@ -129,6 +130,8 @@ export default function Landing() {
             </>
           )}
         </div>
+
+        <SuikaCredit variant="light" className="max-w-sm border-t border-tanah/15 pt-4 md:pt-6" />
       </section>
     </main>
   )
