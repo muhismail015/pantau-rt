@@ -12,6 +12,7 @@ dependencies = [
     "pillow>=10",
     "tzdata",
     "telethon>=1.46,<2",
+    "cryptg>=0.4",
 ]
 
 [project.optional-dependencies]
