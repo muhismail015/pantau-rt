@@ -130,7 +130,7 @@ def test_media_range_request(env):
 def test_media_503_when_disconnected_and_not_cached(env):
     env.app.state.scanner.source = None
     r = env.get(f"/api/recordings/media/2?v=full&{sign_recording(CHAT, "musholla-depan", 2, SECRET, NOW)}")
-    assert r.status_code == 503 and r.json()["detail"] == "Telegram belum tersambung"
+    assert r.status_code == 503 and r.json()["detail"] == "Penyimpanan rekaman belum tersambung"
 
 
 def test_media_cached_served_while_disconnected(env):
@@ -143,7 +143,23 @@ def test_media_cached_served_while_disconnected(env):
 def test_media_502_on_fetch_error(env):
     env.app.state.scanner.source.download_error = ConnectionError("putus")
     r = env.get(f"/api/recordings/media/2?v=full&{sign_recording(CHAT, "musholla-depan", 2, SECRET, NOW)}")
-    assert r.status_code == 502 and r.json()["detail"] == "Gagal mengambil dari Telegram, coba lagi"
+    assert r.status_code == 502 and r.json()["detail"] == "Gagal mengambil dari penyimpanan, coba lagi"
+
+
+def test_media_progress_uses_same_signature_and_reports_cache_state(env):
+    qs = sign_recording(CHAT, "musholla-depan", 2, SECRET, NOW)
+    r = env.get(f"/api/recordings/media/2/progress?v=full&{qs}")
+    assert r.status_code == 200 and r.json() == {"state": "idle", "received": 0, "total": 0}
+    assert r.headers["cache-control"] == "no-store"
+    assert env.app.state.scanner.source.downloads == []  # menanyakan progres tidak memicu unduhan
+    env.get(f"/api/recordings/media/2?v=full&{qs}")
+    assert env.get(f"/api/recordings/media/2/progress?v=full&{qs}").json()["state"] == "ready"
+
+
+def test_media_progress_rejects_bad_signature(env):
+    foreign = sign_recording(CHAT, "rumah-depan", 2, SECRET, NOW)
+    assert env.get(f"/api/recordings/media/2/progress?v=full&{foreign}").status_code == 404
+    assert env.get("/api/recordings/media/2/progress").status_code == 404
 
 
 def test_no_secret_means_no_media_urls(tmp_path):

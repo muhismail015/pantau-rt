@@ -5,6 +5,8 @@ import { Player } from './Player'
 
 const media = vi.hoisted(() => ({ downloadFile: vi.fn(), toggleFullscreen: vi.fn() }))
 vi.mock('../../../lib/media', async (orig) => ({ ...(await orig<typeof import('../../../lib/media')>()), ...media }))
+const rec = vi.hoisted(() => ({ getMediaProgress: vi.fn() }))
+vi.mock('../../../lib/recordings', async (orig) => ({ ...(await orig<typeof import('../../../lib/recordings')>()), ...rec }))
 
 const photo: RecordingEvent = {
   at: '2026-12-17T02:00:05+00:00', label: 'person', photo: '/p/1', thumb: '/t/1', video: null, duration: null,
@@ -72,7 +74,8 @@ describe('Player', () => {
 
   it('video yang sedang diputar menampilkan status memuat sampai siap', () => {
     const { view } = setup(video, true)
-    expect(screen.getByRole('status')).toHaveTextContent('Mengambil video dari Telegram')
+    expect(screen.getByRole('status')).toHaveTextContent('Mengambil video dari server penyimpanan')
+    expect(screen.getByRole('status')).toHaveTextContent('Meminta rekaman')
     fireEvent.canPlay(view.container.querySelector('video')!)
     expect(screen.queryByRole('status')).toBeNull()
   })
@@ -90,7 +93,7 @@ describe('Player', () => {
       fireEvent.error(view.container.querySelector('video')!)
     })
     expect(mediaError).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('alert')).toHaveTextContent('Video gagal diambil dari Telegram.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Video gagal diambil dari server penyimpanan.')
     fireEvent.click(screen.getByRole('button', { name: 'Lewati' }))
     expect(onNext).toHaveBeenCalled()
   })
@@ -142,5 +145,30 @@ describe('Player autoplay', () => {
     setup(video)
     fireEvent.click(screen.getByRole('button', { name: 'Layar penuh' }))
     expect(media.toggleFullscreen).toHaveBeenCalledWith(expect.any(HTMLDivElement), expect.any(HTMLVideoElement))
+  })
+
+  it('selama memuat, progres unduhan ditanyakan ke server memakai URL bertanda tangan yang sama', async () => {
+    vi.useFakeTimers()
+    rec.getMediaProgress.mockReset().mockResolvedValue({ state: 'downloading', received: 30, total: 100 })
+    const signed: RecordingEvent = { ...video, video: '/api/recordings/media/2?v=full&c=a&exp=1&sig=x' }
+    setup(signed, true)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    expect(rec.getMediaProgress).toHaveBeenCalledWith('/api/recordings/media/2/progress?v=full&c=a&exp=1&sig=x')
+    expect(screen.getByRole('status')).toHaveTextContent('30%')
+  })
+
+  it('setelah media siap, progres tidak ditanyakan lagi', async () => {
+    vi.useFakeTimers()
+    rec.getMediaProgress.mockReset().mockResolvedValue({ state: 'ready', received: 0, total: 0 })
+    const signed: RecordingEvent = { ...video, video: '/api/recordings/media/2?v=full&c=a&exp=1&sig=x' }
+    const { view } = setup(signed, true)
+    fireEvent.canPlay(view.container.querySelector('video')!)
+    rec.getMediaProgress.mockClear()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+    })
+    expect(rec.getMediaProgress).not.toHaveBeenCalled()
   })
 })

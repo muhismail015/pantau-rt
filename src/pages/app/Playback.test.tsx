@@ -198,10 +198,10 @@ describe('Playback', () => {
     await waitFor(() => expect(getRecordings).toHaveBeenLastCalledWith('musholla-depan', '2026-12-15'))
   })
 
-  it('Telegram bermasalah dan hari kosong tidak disebut kosong', async () => {
+  it('penyimpanan bermasalah dan hari kosong tidak disebut kosong', async () => {
     getRecordings.mockResolvedValue(day({ scan: { state: 'error', backfillDone: true } }))
     renderAt()
-    expect(await screen.findByText('Telegram sedang bermasalah')).toBeInTheDocument()
+    expect(await screen.findByText('Server penyimpanan sedang bermasalah')).toBeInTheDocument()
     expect(screen.queryByText('Belum ada rekaman di tanggal ini')).not.toBeInTheDocument()
   })
 
@@ -262,8 +262,8 @@ describe('Playback', () => {
   it('kamera belum dipetakan', async () => {
     getRecordings.mockResolvedValue(day({ mapped: false }))
     renderAt('/app/playback', { username: 'ibu', role: 'admin' })
-    expect(await screen.findByText('Kamera ini belum dihubungkan ke topik Telegram')).toBeInTheDocument()
-    expect(screen.getByText('Pilih topiknya di Kelola → Kamera.')).toBeInTheDocument()
+    expect(await screen.findByText('Rekaman kamera ini belum dihubungkan')).toBeInTheDocument()
+    expect(screen.getByText('Pilih topik Telegram-nya di Kelola → Kamera.')).toBeInTheDocument()
   })
 
   it('kosong saat memindai menyebut pemindaian', async () => {

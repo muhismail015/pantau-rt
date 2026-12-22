@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { StateMessage } from '../../components/StateMessage'
 import { MediaBadge } from '../../components/MediaBadge'
+import { useScrollLock } from '../../lib/useScrollLock'
 import { LabelBadge } from '../../components/LabelBadge'
 import { LazyThumb } from '../../components/LazyThumb'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
@@ -144,6 +145,7 @@ function EventRow({ event, tz, active, onPick, card = false }: EventRowProps) {
 
 function ClusterDialog({ events, tz, onPick, onClose }: { events: RecordingEvent[]; tz: string; onPick: (e: RecordingEvent) => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
+  useScrollLock()
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) d.showModal()
@@ -159,16 +161,17 @@ function ClusterDialog({ events, tz, onPick, onClose }: { events: RecordingEvent
         e.preventDefault()
         onClose()
       }}
-      className="m-auto max-h-[80dvh] w-[min(calc(100%-1.5rem),32rem)] rounded-md border border-garis bg-permukaan p-0 text-teks backdrop:bg-black/70"
+      // Kotak tidak ikut bergulir; hanya daftar di bawah judul yang bergulir.
+      className="m-auto max-h-[80dvh] w-[min(calc(100%-1.5rem),32rem)] flex-col overflow-hidden rounded-md border border-garis bg-permukaan p-0 text-teks backdrop:bg-black/70 open:flex"
     >
-      <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-garis bg-permukaan px-4 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-garis px-4 py-2">
         <h2 className="text-base font-semibold">{title}</h2>
         <button type="button" onClick={onClose} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm text-teks-redup hover:text-teks">
           <X size={18} aria-hidden="true" />
           Tutup
         </button>
       </div>
-      <ul className="divide-y divide-garis">
+      <ul className="scroll-tipis min-h-0 flex-1 divide-y divide-garis overflow-y-auto overscroll-contain">
         {events.map((e) => (
           <EventRow key={eventId(e)} event={e} tz={tz} active={false} onPick={() => onPick(e)} />
         ))}
@@ -396,8 +399,8 @@ function Day({ data, cameraName, isAdmin, tz, labelParam, onLabels, onReload, on
     return (
       <StateMessage
         kind="empty"
-        title="Kamera ini belum dihubungkan ke topik Telegram"
-        detail={isAdmin ? 'Pilih topiknya di Kelola → Kamera.' : 'Rekaman kamera ini belum tersedia.'}
+        title="Rekaman kamera ini belum dihubungkan"
+        detail={isAdmin ? 'Pilih topik Telegram-nya di Kelola → Kamera.' : 'Rekaman kamera ini belum tersedia.'}
         action={isAdmin ? { label: 'Buka Kelola', onClick: () => onKelola('/app/kelola') } : undefined}
       />
     )
@@ -406,7 +409,7 @@ function Day({ data, cameraName, isAdmin, tz, labelParam, onLabels, onReload, on
     return (
       <StateMessage
         kind="error"
-        title="Telegram sedang bermasalah"
+        title="Server penyimpanan sedang bermasalah"
         detail="Rekaman belum bisa diambil. Pantau mencoba menyambung lagi sendiri."
         action={{ label: 'Coba lagi', onClick: onReload }}
       />
@@ -478,7 +481,7 @@ function Day({ data, cameraName, isAdmin, tz, labelParam, onLabels, onReload, on
               role="region"
               aria-label="Daftar kejadian, bisa digulir"
               tabIndex={0}
-              className="@container max-h-[min(36rem,70dvh)] overflow-y-auto overscroll-contain rounded-md border border-garis p-2 focus-visible:outline-2 focus-visible:outline-lampu"
+              className="scroll-tipis @container max-h-[min(36rem,70dvh)] overflow-y-auto overscroll-contain rounded-md border border-garis p-2 focus-visible:outline-2 focus-visible:outline-lampu"
             >
               <ul aria-label="Daftar kejadian" className="grid gap-2 @xl:grid-cols-2 @4xl:grid-cols-3">
                 {visible.slice(0, shown).map((e) => (

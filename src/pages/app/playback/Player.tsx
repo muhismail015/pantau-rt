@@ -4,9 +4,11 @@ import { LabelBadge } from '../../../components/LabelBadge'
 import { MediaBadge } from '../../../components/MediaBadge'
 import { OsdLabel } from '../../../components/OsdLabel'
 import { downloadFile, fileName, toggleFullscreen, unlockOrientationOnExit } from '../../../lib/media'
-import { labelText, timeIn, type RecordingEvent } from '../../../lib/recordings'
+import { getMediaProgress, labelText, progressUrl, timeIn, type MediaProgress, type RecordingEvent } from '../../../lib/recordings'
+import { MediaLoading } from './MediaLoading'
 
 export const PHOTO_MS = 3000
+const PROGRESS_POLL_MS = 1000
 
 type Props = {
   event: RecordingEvent | null
@@ -41,7 +43,27 @@ type StageProps = {
 function Stage({ event, cameraName, playing, onEnded, onError, onPlayingChange }: StageProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [loading, setLoading] = useState(true)
+  const [progress, setProgress] = useState<MediaProgress | null>(null)
   const isVideo = Boolean(event.video)
+  const showLoading = loading && (playing || !isVideo)
+  const pollUrl = progressUrl(event.video ?? event.photo ?? '')
+
+  // Server baru mengirim media setelah selesai diunduh dari Telegram; tanyakan progresnya supaya
+  // penonton melihat bahwa prosesnya berjalan, bukan macet.
+  useEffect(() => {
+    if (!showLoading || !pollUrl) return
+    let alive = true
+    const tick = () =>
+      getMediaProgress(pollUrl).then(
+        (p) => alive && setProgress(p),
+        () => {},
+      )
+    const t = setInterval(tick, PROGRESS_POLL_MS)
+    return () => {
+      alive = false
+      clearInterval(t)
+    }
+  }, [showLoading, pollUrl])
 
   useEffect(() => {
     const v = videoRef.current
@@ -102,16 +124,8 @@ function Stage({ event, cameraName, playing, onEnded, onError, onPlayingChange }
           className="h-full w-full object-contain"
         />
       )}
-      {/* Video yang belum diputar hanya memuat metadata, jadi canplay bisa tak pernah datang: tampilkan posternya saja. */}
-      {loading && (playing || !isVideo) && (
-        <div role="status" className="pointer-events-none absolute inset-0">
-          <span className="sr-only">{isVideo ? 'Mengambil video dari Telegram' : 'Mengambil foto'}</span>
-          <span data-skeleton aria-hidden="true" className="absolute inset-0 animate-pulse bg-permukaan/60 motion-reduce:animate-none" />
-          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-black/40">
-            <span className="block h-full w-1/3 animate-[geser_1.2s_ease-in-out_infinite] bg-lampu motion-reduce:animate-none" />
-          </span>
-        </div>
-      )}
+      {/* Video yang belum diputar tidak memuat apa pun, jadi canplay tak akan datang: tampilkan posternya saja. */}
+      {showLoading && <MediaLoading kind={isVideo ? 'video' : 'photo'} progress={progress} />}
     </>
   )
 }
@@ -176,7 +190,7 @@ export function Player(props: Props) {
         {failed && (
           <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 px-4 text-center">
             <p className="text-base font-semibold text-white">
-              {event.video ? 'Video gagal diambil dari Telegram.' : 'Foto gagal diambil dari Telegram.'}
+              {event.video ? 'Video gagal diambil dari server penyimpanan.' : 'Foto gagal diambil dari server penyimpanan.'}
             </p>
             <div className="flex gap-2">
               <button

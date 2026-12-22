@@ -182,18 +182,31 @@ def recordings_router(
         variant: Variant = "thumb" if v == "thumb" and rec.kind == "photo" else "full"
         source = scanner.source
         if source is None and not (cache.root / f"{message_id}-{variant}").is_file():
-            return JSONResponse({"detail": "Telegram belum tersambung"}, status_code=503)
+            return JSONResponse({"detail": "Penyimpanan rekaman belum tersambung"}, status_code=503)
 
-        async def fetch(mid: int, var: Variant, dest: Any) -> None:
+        async def fetch(mid: int, var: Variant, dest: Any, progress: Any) -> None:
             if source is None:
-                raise ConnectionError("Telegram belum tersambung")
-            await source.download(mid, var, dest)
+                raise ConnectionError("Penyimpanan rekaman belum tersambung")
+            await source.download(mid, var, dest, progress)
 
         try:
             path = await cache.path(message_id, variant, fetch)
         except MediaFetchError:
-            return JSONResponse({"detail": "Gagal mengambil dari Telegram, coba lagi"}, status_code=502)
+            return JSONResponse({"detail": "Gagal mengambil dari penyimpanan, coba lagi"}, status_code=502)
         return FileResponse(path, media_type=_MEDIA_TYPES[rec.kind], headers={"Cache-Control": "private, max-age=3600"})
+
+    @router.get("/api/recordings/media/{message_id}/progress")
+    def media_progress(message_id: int, v: str = "full", c: str = "", exp: str = "", sig: str = "") -> Response:
+        """Progres unduhan dari Telegram, supaya pemutar bisa menampilkan persentase. Tanda tangan sama dengan medianya."""
+        chat_id = scanner.chat_id
+        if not secret or chat_id is None or not verify_recording(chat_id, c, message_id, exp, sig, secret, clock()):
+            return _not_found()
+        rec = catalog.get(message_id)
+        owner = by_topic().get(rec.topic_id) if rec is not None and rec.topic_id is not None else None
+        if rec is None or owner is None or owner.id != c:
+            return _not_found()
+        variant: Variant = "thumb" if v == "thumb" and rec.kind == "photo" else "full"
+        return JSONResponse(cache.status(message_id, variant), headers={"Cache-Control": "no-store"})
 
     @router.get("/api/admin/recordings", dependencies=[Depends(admin_dependency(identity))])
     def admin_status() -> dict[str, Any]:
