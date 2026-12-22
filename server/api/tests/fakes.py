@@ -145,10 +145,12 @@ class FakeSource:
     async def emit_deleted(self, ids) -> None:
         await self._deleted(list(ids))
 
-    async def download(self, message_id: int, variant: str, dest) -> None:
+    async def download(self, message_id: int, variant: str, dest, progress=None) -> None:
         self.downloads.append((message_id, variant))
         if self.download_error is not None:
             raise self.download_error
+        if progress is not None:
+            progress(len(self.content), len(self.content))
         dest.write_bytes(self.content)
 
     def still_configured(self) -> bool:

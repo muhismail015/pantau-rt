@@ -53,6 +53,17 @@ export function getRecordingDays(cameraId: string, month: string): Promise<Recor
 }
 
 export const getRecordingSummary = (): Promise<RecordingSummary> => apiRequest('/api/recordings/summary')
+
+/** Keadaan unduhan media dari Telegram di server (lihat /api/recordings/media/{id}/progress). */
+export type MediaProgress = { state: 'idle' | 'queued' | 'downloading' | 'ready'; received: number; total: number }
+
+/** Alamat progres untuk URL media rekaman bertanda tangan; null untuk URL lain. */
+export function progressUrl(mediaUrl: string): string | null {
+  const m = mediaUrl.match(/^(\/api\/recordings\/media\/\d+)(\?.*)?$/)
+  return m ? `${m[1]}/progress${m[2] ?? ''}` : null
+}
+
+export const getMediaProgress = (url: string): Promise<MediaProgress> => apiRequest(url)
 export const adminRecordings = (): Promise<AdminRecordings> => apiRequest('/api/admin/recordings')
 
 const LABELS: Record<string, string> = {

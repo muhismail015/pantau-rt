@@ -7,10 +7,11 @@ import os
 import shutil
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 Variant = Literal["full", "thumb"]
-Fetch = Callable[[int, Variant, Path], Awaitable[None]]  # menulis file lengkap ke path yang diberikan
+Progress = Callable[[int, int], None]  # (byte diterima, total byte)
+Fetch = Callable[[int, Variant, Path, Progress], Awaitable[None]]  # menulis file lengkap ke path yang diberikan
 
 
 class MediaFetchError(Exception):
@@ -27,6 +28,8 @@ class MediaCache:
         self.root = Path(root)
         self.limit_bytes = limit_bytes
         self._pending: dict[str, asyncio.Task[Path]] = {}
+        # Hanya untuk unduhan yang sedang berjalan; None = masih menunggu giliran (semaphore).
+        self._progress: dict[str, tuple[int, int] | None] = {}
         self._max_concurrent = max_concurrent
         self._semaphore: asyncio.Semaphore | None = None
 
@@ -44,22 +47,40 @@ class MediaCache:
             self._pending[name] = task
         return await asyncio.shield(task)
 
+    def status(self, message_id: int, variant: Variant) -> dict[str, Any]:
+        """Keadaan unduhan untuk tampilan memuat. Tidak memicu unduhan."""
+        name = f"{message_id}-{variant}"
+        if name in self._progress:
+            got = self._progress[name]
+            if got is None:
+                return {"state": "queued", "received": 0, "total": 0}
+            return {"state": "downloading", "received": got[0], "total": got[1]}
+        state = "ready" if (self.root / name).is_file() else "idle"
+        return {"state": state, "received": 0, "total": 0}
+
     async def _run(self, name: str, message_id: int, variant: Variant, final: Path, fetch: Fetch) -> Path:
+        self._progress[name] = None
         try:
-            return await self._download(message_id, variant, final, fetch)
+            return await self._download(name, message_id, variant, final, fetch)
         except Exception as e:
             raise MediaFetchError(type(e).__name__) from e
         finally:
             self._pending.pop(name, None)
+            self._progress.pop(name, None)
 
-    async def _download(self, message_id: int, variant: Variant, final: Path, fetch: Fetch) -> Path:
+    async def _download(self, name: str, message_id: int, variant: Variant, final: Path, fetch: Fetch) -> Path:
         if self._semaphore is None:
             self._semaphore = asyncio.Semaphore(self._max_concurrent)
         self.root.mkdir(parents=True, exist_ok=True)
         part = final.with_name(final.name + ".part")
+
+        def report(received: int, total: int) -> None:
+            self._progress[name] = (received, total)
+
         async with self._semaphore:
+            self._progress[name] = (0, 0)
             try:
-                await fetch(message_id, variant, part)
+                await fetch(message_id, variant, part, report)
                 os.replace(part, final)
             except BaseException:
                 part.unlink(missing_ok=True)

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dateLabel, isKnownLabel, isValidDate, labelFromKey, labelKey, labelText, shiftDate, timeIn, todayIn } from './recordings'
+import { dateLabel, isKnownLabel, isValidDate, labelFromKey, labelKey, labelText, progressUrl, shiftDate, timeIn, todayIn } from './recordings'
 
 describe('recordings helpers', () => {
   it('menerjemahkan label deteksi', () => {
@@ -55,5 +55,16 @@ describe('formatter jam di-cache', () => {
     for (let i = 0; i < 50; i++) timeIn(`2026-12-17T02:00:${String(i % 60).padStart(2, '0')}Z`, 'Asia/Makassar')
     expect(spy.mock.calls.length).toBeLessThanOrEqual(1)
     spy.mockRestore()
+  })
+})
+
+describe('progressUrl', () => {
+  it('menyisipkan /progress dan mempertahankan tanda tangan', () => {
+    expect(progressUrl('/api/recordings/media/7?v=full&c=a&exp=1&sig=x')).toBe('/api/recordings/media/7/progress?v=full&c=a&exp=1&sig=x')
+  })
+
+  it('URL selain media rekaman tidak punya progres', () => {
+    expect(progressUrl('/og.png')).toBeNull()
+    expect(progressUrl('')).toBeNull()
   })
 })

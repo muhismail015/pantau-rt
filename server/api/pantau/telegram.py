@@ -18,7 +18,7 @@ from getpass import getpass
 from pathlib import Path
 from typing import Any
 
-from pantau.media import Variant
+from pantau.media import Progress, Variant
 from pantau.scanner import GroupInfo, Incoming, Source, SourceUnauthorized
 
 SESSION_FILE = "telegram"  # Telethon menambah .session
@@ -154,7 +154,7 @@ class TelethonSource:
 
         self._client.add_event_handler(handler, events.MessageDeleted(chats=self._chat))
 
-    async def download(self, message_id: int, variant: Variant, dest: Path) -> None:
+    async def download(self, message_id: int, variant: Variant, dest: Path, progress: Progress | None = None) -> None:
         message = await self._client.get_messages(self._chat, ids=message_id)
         if message is None or message.media is None:
             raise FileNotFoundError(message_id)
@@ -163,7 +163,7 @@ class TelethonSource:
             sizes = [s for s in message.photo.sizes if getattr(s, "type", None) == "m"]
             thumb = sizes[0] if sizes else None
         with open(dest, "wb") as f:
-            result = await self._client.download_media(message, file=f, thumb=thumb)
+            result = await self._client.download_media(message, file=f, thumb=thumb, progress_callback=progress)
         if result is None:
             raise FileNotFoundError(message_id)
 
