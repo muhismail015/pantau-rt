@@ -9,6 +9,7 @@ import { SESSION_EXPIRED_EVENT } from '../../lib/api'
 import { signOut } from '../../lib/auth'
 import { useCameras, useConfig } from '../../lib/useApi'
 import { AccountMenu } from './AccountMenu'
+import { ConfirmDialog } from './kelola/ConfirmDialog'
 import type { AppData } from './context'
 
 type NavItem = { to: string; label: string; icon: Icon; end?: boolean }
@@ -60,8 +61,11 @@ export default function AppShell() {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
   }, [navigate])
 
-  async function logout() {
-    await signOut()
+  // 'akun' = keluar dari sesi login; 'publik' = meninggalkan mode publik ke halaman depan.
+  const [confirmExit, setConfirmExit] = useState<'akun' | 'publik' | null>(null)
+
+  async function exit() {
+    if (confirmExit === 'akun') await signOut()
     navigate('/')
   }
 
@@ -81,7 +85,7 @@ export default function AppShell() {
 
   return (
     <div
-      className={`min-h-dvh bg-malam text-teks md:grid md:transition-[grid-template-columns] md:duration-200 md:ease-out motion-reduce:transition-none ${
+      className={`min-h-dvh bg-malam text-teks [color-scheme:dark] md:grid md:transition-[grid-template-columns] md:duration-200 md:ease-out motion-reduce:transition-none ${
         collapsed ? 'md:grid-cols-[4.5rem_1fr]' : 'md:grid-cols-[13rem_1fr]'
       }`}
     >
@@ -104,14 +108,14 @@ export default function AppShell() {
         </div>
         <div className="flex min-w-0 items-center gap-2 text-sm">
           {viewer ? (
-            <AccountMenu username={viewer.username} role={viewer.role} onLogout={logout} />
+            <AccountMenu username={viewer.username} role={viewer.role} onLogout={() => setConfirmExit('akun')} />
           ) : (
             <>
               <span className="whitespace-nowrap rounded-md border border-garis px-2.5 py-1 text-teks-redup">Mode publik</span>
-              <Link to="/" className={exitClass}>
+              <button type="button" onClick={() => setConfirmExit('publik')} className={`${exitClass} cursor-pointer`}>
                 <SignOut size={18} aria-hidden="true" />
                 <span className="max-[359px]:sr-only">Keluar</span>
-              </Link>
+              </button>
             </>
           )}
         </div>
@@ -174,6 +178,16 @@ export default function AppShell() {
           <SuikaCredit variant="dark" className="items-center md:hidden" />
         </footer>
       </main>
+
+      {confirmExit && (
+        <ConfirmDialog
+          title={confirmExit === 'akun' ? 'Keluar dari akun?' : 'Keluar dari mode publik?'}
+          body={confirmExit === 'akun' ? 'Kamu perlu masuk lagi untuk melihat kamera rumah.' : 'Kamu akan kembali ke halaman depan.'}
+          confirmLabel="Keluar"
+          onConfirm={exit}
+          onClose={() => setConfirmExit(null)}
+        />
+      )}
     </div>
   )
 }

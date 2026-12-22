@@ -55,10 +55,17 @@ describe('AppShell', () => {
     expect(screen.queryByRole('link', { name: 'Peta' })).toBeNull()
   })
 
-  it('menampilkan mode publik dan tautan keluar', () => {
+  it('mode publik: Keluar minta konfirmasi dulu, Batal tetap di aplikasi', async () => {
     renderAt('/app')
     expect(screen.getByText('Mode publik')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Keluar' })).toHaveAttribute('href', '/')
+    await userEvent.click(screen.getByRole('button', { name: 'Keluar' }))
+    const dialog = screen.getByRole('dialog', { name: 'Keluar dari mode publik?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Batal' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText('halaman awal')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Keluar' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keluar' }))
+    expect(await screen.findByText('halaman awal')).toBeInTheDocument()
   })
 
   it('config gagal menampilkan error dan muat ulang', async () => {
@@ -109,6 +116,10 @@ describe('AppShell', () => {
     expect(screen.getByText('ayah')).toBeInTheDocument()
     expect(screen.getByText('Anggota')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Keluar' }))
+    const dialog = screen.getByRole('dialog', { name: 'Keluar dari akun?' })
+    expect(signOut).not.toHaveBeenCalled()
+    expect(screen.queryByText('Anggota')).toBeNull() // menu akun ditutup saat konfirmasi muncul
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keluar' }))
     expect(signOut).toHaveBeenCalled()
     expect(await screen.findByText('halaman awal')).toBeInTheDocument()
   })

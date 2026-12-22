@@ -5,6 +5,7 @@ import { CameraPlayer } from '../../components/CameraPlayer'
 import { StateMessage } from '../../components/StateMessage'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import type { Camera, Entry } from '../../lib/api'
+import { useScrollLock } from '../../lib/useScrollLock'
 import { useAppData } from './context'
 import { emptyCameras } from './copy'
 
@@ -23,6 +24,7 @@ function CameraDialog({ camera, entry, onClose }: { camera: Camera; entry: Entry
   const closeRef = useRef<HTMLButtonElement>(null)
   const hasMain = Boolean(camera.hlsMain)
   const [quality, setQuality] = useState<'main' | 'sub'>(hasMain ? 'main' : 'sub')
+  useScrollLock()
 
   useEffect(() => {
     const d = ref.current

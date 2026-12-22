@@ -67,7 +67,14 @@ export function AccountMenu({ username, role, onLogout }: Props) {
               <House size={18} aria-hidden="true" />
               Halaman awal
             </Link>
-            <button type="button" onClick={onLogout} className={`${item} hover:text-bahaya`}>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onLogout()
+              }}
+              className={`${item} hover:text-bahaya`}
+            >
               <SignOut size={18} aria-hidden="true" />
               Keluar
             </button>

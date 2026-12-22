@@ -106,3 +106,9 @@
   font-size: 1.25rem;
   line-height: 2rem;
 }
+
+/* Scrollbar tipis untuk area gulir di dalam elemen (daftar kejadian, isi popup). */
+.scroll-tipis {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-garis) transparent;
+}

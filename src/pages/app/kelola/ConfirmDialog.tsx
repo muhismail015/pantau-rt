@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useScrollLock } from '../../../lib/useScrollLock'
 import { btnDanger, btnPrimary, btnSecondary } from './ui'
 
 type Props = {
@@ -16,16 +17,20 @@ export function ConfirmDialog({ title, body, confirmLabel, tone = 'normal', onCo
   const cancelRef = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  useScrollLock()
 
   useEffect(() => {
     const d = ref.current
-    if (d && !d.open) d.showModal()
+    if (d && !d.open) {
+      if (typeof d.showModal === 'function') d.showModal()
+      else d.setAttribute('open', '')
+    }
     cancelRef.current?.focus()
   }, [])
 
   function close() {
     const d = ref.current
-    if (d?.open) d.close()
+    if (d?.open && typeof d.close === 'function') d.close()
     onClose()
   }
 
