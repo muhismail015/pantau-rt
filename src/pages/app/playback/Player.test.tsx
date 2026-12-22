@@ -58,6 +58,18 @@ describe('Player', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('video yang belum diputar tidak mengunduh apa pun, supaya tidak muncul putaran memuat', () => {
+    const { view, ...props } = setup(video, false)
+    expect(view.container.querySelector('video')).toHaveAttribute('preload', 'none')
+    view.rerender(<Player {...props} playing />)
+    expect(view.container.querySelector('video')).toHaveAttribute('preload', 'auto')
+  })
+
+  it('jenis media tampil sebagai badge', () => {
+    const { view } = setup(photo, false)
+    expect(view.container.querySelector('[data-media="photo"]')).toHaveTextContent('Foto')
+  })
+
   it('video yang sedang diputar menampilkan status memuat sampai siap', () => {
     const { view } = setup(video, true)
     expect(screen.getByRole('status')).toHaveTextContent('Mengambil video dari Telegram')

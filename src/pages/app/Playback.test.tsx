@@ -210,7 +210,7 @@ describe('Playback', () => {
       events: [ev('2026-12-17T03:00:00Z', { video: null }), ev('2026-12-17T02:00:00Z', { photo: null, thumb: null })],
     }))
     renderAt()
-    expect(await screen.findByText('Foto saja')).toBeInTheDocument()
+    expect((await screen.findAllByText('Foto')).length).toBeGreaterThan(0)
     expect(screen.getByText('Tanpa foto')).toBeInTheDocument()
     expect(screen.getByTestId('pemutar').querySelector('img')).toHaveAttribute('src', '/p/2026-12-17T03:00:00Z')
   })
@@ -230,8 +230,11 @@ describe('Playback', () => {
     getRecordings.mockResolvedValue(day())
     renderAt()
     await screen.findByText('Belum ada rekaman di tanggal ini')
-    await userEvent.selectOptions(screen.getByLabelText('Kamera'), 'musholla-dalam')
+    const group = screen.getByRole('group', { name: 'Kamera' })
+    expect(within(group).getByRole('button', { name: 'Musholla depan' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(group).getByRole('button', { name: 'Musholla dalam' }))
     expect(search().get('kamera')).toBe('musholla-dalam')
+    expect(within(group).getByRole('button', { name: 'Musholla dalam' })).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(getRecordings).toHaveBeenLastCalledWith('musholla-dalam', '2026-12-17'))
   })
 
@@ -279,7 +282,15 @@ describe('Playback', () => {
   it('klip di bawah satu detik tidak tertulis 0 detik', async () => {
     getRecordings.mockResolvedValue(day({ events: [ev('2026-12-17T02:00:05Z', { duration: 0.4 })] }))
     renderAt()
-    expect(await screen.findByText('Video <1 dtk')).toBeInTheDocument()
+    expect((await screen.findAllByText('Video <1 dtk')).length).toBeGreaterThan(0)
+  })
+
+  it('daftar kejadian dibatasi tingginya dan bisa digulir dengan papan ketik', async () => {
+    getRecordings.mockResolvedValue(day({ events: [ev('2026-12-17T02:00:05Z')] }))
+    renderAt()
+    const region = await screen.findByRole('region', { name: 'Daftar kejadian, bisa digulir' })
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(within(region).getByRole('list', { name: 'Daftar kejadian' })).toBeInTheDocument()
   })
 
   it('Tampilkan 50 lagi menambah baris', async () => {
@@ -406,7 +417,7 @@ describe('Playback', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Hari sebelumnya' }))
       expect(search().get('label')).toBe('car')
       expect(search().get('tanggal')).toBe('2026-12-16')
-      await userEvent.selectOptions(screen.getByLabelText('Kamera'), 'musholla-dalam')
+      await userEvent.click(within(screen.getByRole('group', { name: 'Kamera' })).getByRole('button', { name: 'Musholla dalam' }))
       expect(search().get('label')).toBe('car')
     })
   })

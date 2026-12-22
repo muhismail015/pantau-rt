@@ -1,7 +1,8 @@
-import { CaretLeft, CaretRight, FilmStrip, ImageBroken, X } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, FilmStrip, ImageBroken, VideoCamera, X } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { StateMessage } from '../../components/StateMessage'
+import { MediaBadge } from '../../components/MediaBadge'
 import { LabelBadge } from '../../components/LabelBadge'
 import { LazyThumb } from '../../components/LazyThumb'
 import { LoadingSkeleton } from '../../components/LoadingSkeleton'
@@ -34,8 +35,6 @@ const SCAN_NOTICE = 'Riwayat grup sedang dipindai, rekaman lama muncul bertahap.
 
 const navBtn =
   'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-garis text-teks hover:border-lampu active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-garis'
-const fieldClass =
-  'min-h-11 rounded-md border border-garis bg-malam px-3 text-base text-teks focus:border-lampu focus:outline-none'
 
 /** Identitas kejadian: jam saja bisa kembar, jadi ikut path media (tanpa tanda tangan yang berganti). */
 const eventId = (e: RecordingEvent) => `${e.at}|${(e.video ?? e.photo ?? '').split('?')[0]}`
@@ -107,10 +106,13 @@ function useMarkedDays(cameraId: string | null, month: string, ready: boolean) {
   return result?.key === key ? result.days : new Set<string>()
 }
 
-function EventRow({ event, tz, active, onPick }: { event: RecordingEvent; tz: string; active: boolean; onPick: () => void }) {
+type EventRowProps = { event: RecordingEvent; tz: string; active: boolean; onPick: () => void; card?: boolean }
+
+function EventRow({ event, tz, active, onPick, card = false }: EventRowProps) {
   const time = timeIn(event.at, tz)
-  const secs = Math.round(event.duration ?? 0)
-  const kind = event.video ? `Video ${secs < 1 ? '<1' : secs} dtk` : 'Foto saja'
+  const shape = card
+    ? `h-full rounded-md border p-2 ${active ? 'border-lampu bg-permukaan' : 'border-garis hover:border-teks-redup'}`
+    : `px-2 py-2.5 ${active ? 'bg-permukaan' : ''}`
   return (
     <li>
       <button
@@ -118,7 +120,7 @@ function EventRow({ event, tz, active, onPick }: { event: RecordingEvent; tz: st
         aria-label={`Putar ${time}, ${labelText(event.label)}`}
         aria-current={active ? 'true' : undefined}
         onClick={onPick}
-        className={`flex w-full cursor-pointer items-center gap-3 px-2 py-2.5 text-left hover:bg-permukaan sm:gap-4 ${active ? 'bg-permukaan' : ''}`}
+        className={`flex w-full cursor-pointer items-center gap-3 text-left hover:bg-permukaan ${shape}`}
       >
         {event.thumb ? (
           <LazyThumb src={event.thumb} width={160} height={90} className="aspect-video w-24 shrink-0 rounded-sm bg-black object-cover sm:w-32" />
@@ -132,7 +134,7 @@ function EventRow({ event, tz, active, onPick }: { event: RecordingEvent; tz: st
           <span className={`block font-osd text-base ${active ? 'text-lampu' : 'text-teks'}`}>{time}</span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-teks-redup">
             <LabelBadge label={event.label} />
-            <span className="whitespace-nowrap">{kind}</span>
+            <MediaBadge video={Boolean(event.video)} duration={event.duration} />
           </span>
         </span>
       </button>
@@ -205,25 +207,28 @@ export default function Playback() {
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="space-y-3">
         <h1 className="text-xl font-bold tracking-tight md:text-2xl">Playback</h1>
         {camera && (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="playback-kamera" className="text-sm font-semibold text-teks">
-              Kamera
-            </label>
-            <select
-              id="playback-kamera"
-              value={camera.id}
-              onChange={(e) => go({ kamera: e.target.value })}
-              className={`${fieldClass} cursor-pointer sm:min-w-56`}
-            >
-              {list.map((c) => (
-                <option key={c.id} value={c.id}>
+          // Di HP chip digeser ke samping, tidak turun baris.
+          <div role="group" aria-label="Kamera" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            {list.map((c) => {
+              const on = c.id === camera.id
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => !on && go({ kamera: c.id })}
+                  className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border px-3.5 text-sm font-semibold transition-colors active:translate-y-px ${
+                    on ? 'border-lampu bg-lampu text-malam' : 'border-garis text-teks hover:border-lampu hover:text-lampu'
+                  }`}
+                >
+                  <VideoCamera size={16} weight={on ? 'fill' : 'regular'} aria-hidden="true" className="shrink-0" />
                   {c.name}
-                </option>
-              ))}
-            </select>
+                </button>
+              )
+            })}
           </div>
         )}
       </div>
@@ -467,20 +472,29 @@ function Day({ data, cameraName, isAdmin, tz, labelParam, onLabels, onReload, on
               <FilmStrip size={16} aria-hidden="true" />
               {visible.length} kejadian
             </h3>
-            <ul aria-label="Daftar kejadian" className="divide-y divide-garis border-y border-garis">
-              {visible.slice(0, shown).map((e) => (
-                <EventRow key={eventId(e)} event={e} tz={tz} active={event !== null && eventId(e) === eventId(event)} onPick={() => pickFromList(e)} />
-              ))}
-            </ul>
-            {visible.length > shown && (
-              <button
-                type="button"
-                onClick={() => setShown(shown + PAGE)}
-                className="min-h-11 cursor-pointer rounded-md border border-garis px-4 text-sm font-semibold text-teks hover:border-lampu hover:text-lampu active:translate-y-px"
-              >
-                Tampilkan {Math.min(PAGE, visible.length - shown)} lagi
-              </button>
-            )}
+            {/* Tinggi dibatasi supaya daftar panjang tidak mendorong halaman; container query membuat kartu
+                berjajar sesuai lebar kolom, bukan lebar layar (kolom menyempit karena kalender di sampingnya). */}
+            <div
+              role="region"
+              aria-label="Daftar kejadian, bisa digulir"
+              tabIndex={0}
+              className="@container max-h-[min(36rem,70dvh)] overflow-y-auto overscroll-contain rounded-md border border-garis p-2 focus-visible:outline-2 focus-visible:outline-lampu"
+            >
+              <ul aria-label="Daftar kejadian" className="grid gap-2 @xl:grid-cols-2 @4xl:grid-cols-3">
+                {visible.slice(0, shown).map((e) => (
+                  <EventRow card key={eventId(e)} event={e} tz={tz} active={event !== null && eventId(e) === eventId(event)} onPick={() => pickFromList(e)} />
+                ))}
+              </ul>
+              {visible.length > shown && (
+                <button
+                  type="button"
+                  onClick={() => setShown(shown + PAGE)}
+                  className="mt-2 min-h-11 w-full cursor-pointer rounded-md border border-garis px-4 text-sm font-semibold text-teks hover:border-lampu hover:text-lampu active:translate-y-px"
+                >
+                  Tampilkan {Math.min(PAGE, visible.length - shown)} lagi
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}

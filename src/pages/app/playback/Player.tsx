@@ -1,6 +1,7 @@
 import { CornersOut, DownloadSimple, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { LabelBadge } from '../../../components/LabelBadge'
+import { MediaBadge } from '../../../components/MediaBadge'
 import { OsdLabel } from '../../../components/OsdLabel'
 import { downloadFile, fileName, toggleFullscreen, unlockOrientationOnExit } from '../../../lib/media'
 import { labelText, timeIn, type RecordingEvent } from '../../../lib/recordings'
@@ -74,8 +75,9 @@ function Stage({ event, cameraName, playing, onEnded, onError, onPlayingChange }
           src={event.video!}
           poster={event.thumb ?? undefined}
           autoPlay={playing}
-          // Belum diputar: cukup metadata, jangan unduh klip penuh (berat di data seluler).
-          preload={playing ? 'auto' : 'metadata'}
+          // Belum diputar: jangan unduh apa pun. Metadata pun lambat (diambil dari Telegram) dan
+          // membuat peramban menampilkan putaran memuat seolah video sedang diputar.
+          preload={playing ? 'auto' : 'none'}
           controls
           playsInline
           width={1280}
@@ -219,7 +221,7 @@ export function Player(props: Props) {
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-teks-redup">
           <span className="font-osd text-base text-teks">{time}</span>
           <LabelBadge label={event.label} />
-          {!event.video && <span>foto saja</span>}
+          <MediaBadge video={Boolean(event.video)} duration={event.duration} />
         </p>
         <div className="ml-auto flex gap-2">
           <button
