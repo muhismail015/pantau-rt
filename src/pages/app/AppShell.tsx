@@ -32,16 +32,13 @@ function readCollapsed(): boolean {
   }
 }
 
-function Credit({ className = '', centered = false }: { className?: string; centered?: boolean }) {
+function AuthorCredit() {
   return (
-    <div className={className}>
-      <p className="text-xs leading-relaxed text-teks-redup">
-        Created, Maintained &amp; Developed by <span className="text-teks">Muh.Ismail</span> with{' '}
-        <Coffee size={14} weight="fill" aria-hidden="true" className="inline-block -translate-y-px text-lampu" />
-        <span className="sr-only">coffee</span>
-      </p>
-      <SuikaCredit variant="dark" className={`mt-4 ${centered ? 'items-center' : ''}`} />
-    </div>
+    <p className="text-xs leading-relaxed text-teks-redup">
+      Created, Maintained &amp; Developed by <span className="text-teks">Muh.Ismail</span> with{' '}
+      <Coffee size={14} weight="fill" aria-hidden="true" className="inline-block -translate-y-px text-lampu" />
+      <span className="sr-only">coffee</span>
+    </p>
   )
 }
 
@@ -151,14 +148,15 @@ export default function AppShell() {
           ))}
         </ul>
 
-        <Credit
-          className={`mt-auto hidden w-52 shrink-0 border-t border-garis px-6 py-4 transition-[opacity,visibility] duration-200 motion-reduce:transition-none md:block ${
+        <SuikaCredit
+          variant="dark"
+          className={`mt-auto hidden w-52 shrink-0 border-t border-garis px-6 py-4 transition-[opacity,visibility] duration-200 motion-reduce:transition-none md:flex ${
             collapsed ? 'invisible opacity-0' : ''
           }`}
         />
       </nav>
 
-      <main className="min-w-0 px-4 pb-24 pt-5 md:px-8 md:pb-10 md:pt-7">
+      <main className="flex min-w-0 flex-col px-4 pb-24 pt-5 md:px-8 md:pb-6 md:pt-7">
         {config.state === 'loading' && <LoadingSkeleton variant="page" label="Memuat Pantau RT" />}
         {config.state === 'error' && (
           <StateMessage
@@ -169,8 +167,11 @@ export default function AppShell() {
           />
         )}
         {config.state === 'ready' && <Outlet context={{ config: config.data, cameras } satisfies AppData} />}
-        <footer className="mt-10 text-center md:hidden">
-          <Credit centered />
+        {/* Pengisi: halaman pendek pun footernya tetap di dasar. Logo Suika di desktop ada di sidebar. */}
+        <div aria-hidden="true" className="grow" />
+        <footer className="mt-10 flex flex-col items-center gap-4 pt-10 text-center md:border-t md:border-garis md:pt-4">
+          <AuthorCredit />
+          <SuikaCredit variant="dark" className="items-center md:hidden" />
         </footer>
       </main>
     </div>

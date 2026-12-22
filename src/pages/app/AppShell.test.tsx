@@ -170,4 +170,14 @@ describe('AppShell', () => {
       expect(link).toHaveAttribute('href', 'https://www.suikastd.dev')
     }
   })
+
+  it('nama pembuat ada di footer bawah halaman, sidebar hanya berisi logo Suika Studio', async () => {
+    asViewer('ayah', 'user')
+    renderAt('/app')
+    const nav = await screen.findByRole('navigation', { name: 'Menu utama' })
+    expect(within(nav).queryByText(/Muh\.Ismail/)).toBeNull()
+    expect(within(nav).getByRole('link', { name: 'Suika Studio' })).toBeInTheDocument()
+    const footer = screen.getByRole('contentinfo')
+    expect(within(footer).getByText(/Created, Maintained & Developed by/)).toBeInTheDocument()
+  })
 })
