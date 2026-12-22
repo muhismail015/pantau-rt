@@ -198,6 +198,7 @@ def create_app(
     app.state.catalog = catalog
     app.state.scanner = scanner
     app.state.media_cache = media_cache
+    app.state.status = status
     app.include_router(admin_cameras_router(
         identity, store, status, firebase.directory if firebase else None, sync_wake, probe or probe_url, revoke,
     ))
@@ -270,6 +271,19 @@ def create_app(
         viewer = viewer_of(request)
         entry = _entry(request)
         return [camera_view(c, viewer, entry) for c in store.all() if can_view(viewer, c, "sub")]
+
+    @app.get("/api/cameras/stats")
+    def camera_stats() -> dict[str, int]:
+        # Hanya angka untuk semua kamera, termasuk privat: tanpa nama atau id.
+        cams = store.all()
+        states = [status.get(c.id).online for c in cams]
+        return {
+            "total": len(cams),
+            "public": sum(c.visible_to_public() for c in cams),
+            "online": states.count(True),
+            "offline": states.count(False),
+            "unknown": states.count(None),
+        }
 
     @app.patch("/api/cameras/{camera_id}/location")
     async def set_location(camera_id: str, request: Request) -> Response:

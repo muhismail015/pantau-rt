@@ -1,15 +1,21 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, type Camera } from '../../lib/api'
+import { ApiError, type Camera, type CameraStats } from '../../lib/api'
 import type { RecordingSummary } from '../../lib/recordings'
 import type { CamerasResource } from '../../lib/useApi'
 import type { AppData } from './context'
 import Ringkasan from './Ringkasan'
 
 const getRecordingSummary = vi.fn<() => Promise<RecordingSummary>>()
+const getCameraStats = vi.fn<() => Promise<CameraStats>>()
+
+vi.mock('../../lib/api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/api')>()
+  return { ...real, getCameraStats: () => getCameraStats() }
+})
 
 vi.mock('../../lib/recordings', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/recordings')>()
@@ -33,8 +39,12 @@ vi.mock('react-leaflet', () => ({
 
 beforeEach(() => {
   getRecordingSummary.mockReset()
-  getRecordingSummary.mockResolvedValue({ connected: false, today: 0, week: 0, latest: [] })
+  getRecordingSummary.mockResolvedValue({ connected: false, today: 0, week: 0, latest: [], days: [], cameras: [] })
+  getCameraStats.mockReset()
+  getCameraStats.mockRejectedValue(new ApiError(0, 'Server Pantau tidak terjangkau'))
 })
+
+const days = ['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']
 
 const base: Camera = {
   id: 'musholla-depan', name: 'Musholla depan', lat: null, lng: null, online: true,
@@ -101,7 +111,7 @@ describe('Ringkasan', () => {
 
   it('menampilkan jumlah dan tautan ke playback', async () => {
     getRecordingSummary.mockResolvedValue({
-      connected: true, today: 4, week: 31,
+      connected: true, today: 4, week: 31, days, cameras: [],
       latest: [
         { cameraId: 'musholla-depan', cameraName: 'Musholla depan', at: '2026-12-17T07:02:11Z', label: 'person', thumb: '/t/1', date: '2026-12-17' },
         { cameraId: 'musholla-dalam', cameraName: 'Musholla dalam', at: '2026-12-16T23:00:00Z', label: null, thumb: null, date: '2026-12-17' },
@@ -115,6 +125,49 @@ describe('Ringkasan', () => {
     expect(screen.getByText('orang')).toBeInTheDocument()
     expect(screen.getByText('gerakan')).toBeInTheDocument()
     expect(screen.getByText('Tanpa foto')).toBeInTheDocument()
+  })
+
+  it('statistik kamera menghitung semua kamera, juga untuk publik', async () => {
+    getCameraStats.mockResolvedValue({ total: 5, public: 2, online: 3, offline: 1, unknown: 1 })
+    renderWith(ready([base]))
+    const stats = await screen.findByRole('region', { name: 'Statistik kamera' })
+    expect(within(stats).getByText('Total kamera').parentElement).toHaveTextContent('5')
+    expect(within(stats).getByText('Kamera publik').parentElement).toHaveTextContent('2')
+    expect(within(stats).getByText('Online').parentElement).toHaveTextContent('3')
+    expect(within(stats).getByText('Offline/error').parentElement).toHaveTextContent('1')
+    expect(within(stats).getByText('1 kamera belum dicek.')).toBeInTheDocument()
+    expect(screen.queryByText('1 dari 1 kamera publik menyala')).toBeNull()
+  })
+
+  it('grafik kejadian per kamera diurutkan dari yang terbanyak', async () => {
+    getRecordingSummary.mockResolvedValue({
+      connected: true, today: 5, week: 12, days, latest: [],
+      cameras: [
+        { id: 'a', name: 'Musholla depan', today: 1, week: 3, daily: [0, 0, 1, 0, 1, 0, 1] },
+        { id: 'b', name: 'Musholla dalam', today: 4, week: 9, daily: [1, 1, 1, 1, 0, 1, 4] },
+      ],
+    })
+    renderWith(ready([base]), { username: 'ayah', role: 'user' })
+    const perCamera = await screen.findByRole('list', { name: 'Kejadian per kamera, 7 hari' })
+    const rows = within(perCamera).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Musholla dalam')
+    expect(rows[0]).toHaveTextContent('9')
+    expect(rows[1]).toHaveTextContent('Musholla depan')
+    const table = screen.getByRole('table', { name: 'Kejadian per hari dan per kamera' })
+    const lastRow = within(table).getAllByRole('row').at(-1)!
+    expect(lastRow).toHaveTextContent('Total')
+    expect(lastRow).toHaveTextContent('12')
+    expect(screen.getByRole('list', { name: 'Kejadian per hari, 7 hari' }).children).toHaveLength(7)
+  })
+
+  it('grafik kosong bila tidak ada kejadian seminggu', async () => {
+    getRecordingSummary.mockResolvedValue({
+      connected: true, today: 0, week: 0, days, latest: [],
+      cameras: [{ id: 'a', name: 'Musholla depan', today: 0, week: 0, daily: [0, 0, 0, 0, 0, 0, 0] }],
+    })
+    renderWith(ready([base]))
+    expect(await screen.findByText('Belum ada kejadian dalam 7 hari terakhir.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Kejadian per kamera, 7 hari' })).toBeNull()
   })
 
   it('error ringkasan tidak mengganggu daftar kamera', async () => {

@@ -9,6 +9,7 @@ import { useAppData } from './context'
 import { cameraNoun, emptyCameras } from './copy'
 import { hasPos, statusText } from './peta/pin'
 import { RekamanRingkas } from './ringkasan/RekamanRingkas'
+import { StatKamera } from './ringkasan/StatKamera'
 
 const PetaKamera = lazy(() => import('./peta/PetaKamera'))
 
@@ -98,9 +99,13 @@ export default function Ringkasan() {
 
       {cameras.state === 'ready' && cameras.data.length > 0 && (
         <>
-          <p className="text-base text-teks-redup">
-            {cameras.data.filter((c) => c.online === true).length} dari {cameras.data.length} {cameraNoun(config.viewer)} menyala
-          </p>
+          <StatKamera
+            fallback={
+              <p className="text-base text-teks-redup">
+                {cameras.data.filter((c) => c.online === true).length} dari {cameras.data.length} {cameraNoun(config.viewer)} menyala
+              </p>
+            }
+          />
           {isPublic ? (
             <>
               <section aria-labelledby="peta-kamera" className="space-y-2">

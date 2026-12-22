@@ -148,6 +148,13 @@ export function getCameras(): Promise<Camera[]> {
   return request('/api/cameras')
 }
 
+/** Jumlah semua kamera, termasuk yang privat. Hanya angka, tanpa nama. */
+export type CameraStats = { total: number; public: number; online: number; offline: number; unknown: number }
+
+export function getCameraStats(): Promise<CameraStats> {
+  return request('/api/cameras/stats')
+}
+
 /** Heading tidak dikirim (undefined) = arah lama dipertahankan, misalnya saat titik diseret. */
 export function setCameraLocation(id: string, pos: { lat: number; lng: number } | null, heading?: number | null): Promise<Camera> {
   const body = pos ? (heading === undefined ? pos : { ...pos, heading }) : { lat: null, lng: null }

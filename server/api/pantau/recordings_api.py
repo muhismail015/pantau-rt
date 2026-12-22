@@ -115,7 +115,7 @@ def recordings_router(
     @router.get("/api/recordings/summary")
     def summary(request: Request) -> Any:
         viewer = viewer_of(request)
-        empty = {"connected": False, "today": 0, "week": 0, "latest": []}
+        empty = {"connected": False, "today": 0, "week": 0, "latest": [], "days": [], "cameras": []}
         if scanner.chat_id is None:
             return empty
         visible = {c.telegram_topic: c for c in store.all() if c.telegram_topic is not None and can_view(viewer, c, "sub")}
@@ -123,12 +123,17 @@ def recordings_router(
         today_start, end = day_bounds(today, tz)
         week_start, _ = day_bounds(today - timedelta(days=WEEK_DAYS - 1), tz)
         records = catalog.in_range(list(visible), week_start - FETCH_MARGIN_S, end + FETCH_MARGIN_S)
+        days = [today - timedelta(days=WEEK_DAYS - 1 - i) for i in range(WEEK_DAYS)]
         today_count = week_count = 0
+        per_camera = []
         for topic, cam in visible.items():
+            daily = [0] * WEEK_DAYS
             for e in pair_events(cam.id, [r for r in records if r.topic_id == topic]):
                 if week_start <= e.at < end:
-                    week_count += 1
-                    today_count += e.at >= today_start
+                    daily[(datetime.fromtimestamp(e.at, tz).date() - days[0]).days] += 1
+            week_count += sum(daily)
+            today_count += daily[-1]
+            per_camera.append({"id": cam.id, "name": cam.name, "today": daily[-1], "week": sum(daily), "daily": daily})
         latest = []
         for rec in catalog.latest(list(visible), "photo", LATEST_COUNT):
             cam = visible[rec.topic_id]  # type: ignore[index]
@@ -140,7 +145,10 @@ def recordings_router(
                 "thumb": media_url(cam.id, rec, "thumb"),
                 "date": datetime.fromtimestamp(rec.taken_at, tz).date().isoformat(),
             })
-        return {"connected": True, "today": today_count, "week": week_count, "latest": latest}
+        return {
+            "connected": True, "today": today_count, "week": week_count, "latest": latest,
+            "days": [d.isoformat() for d in days], "cameras": per_camera,
+        }
 
     days_cache: dict[tuple[str, int, str, int], list[str]] = {}
 

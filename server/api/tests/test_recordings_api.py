@@ -184,10 +184,24 @@ def test_summary_counts_only_visible_cameras(env):
     assert admin["latest"][0]["cameraId"] == "rumah-depan"
 
 
+def test_summary_counts_per_camera_per_day(env):
+    days = ["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]
+    public = env.get("/api/recordings/summary").json()
+    assert public["days"] == days
+    assert public["cameras"] == [
+        {"id": "musholla-depan", "name": "Musholla depan", "today": 2, "week": 3, "daily": [0, 0, 0, 0, 1, 0, 2]},
+    ]
+    admin = env.get("/api/recordings/summary", headers=bearer("t-ibu")).json()
+    assert [c["id"] for c in admin["cameras"]] == ["musholla-depan", "rumah-depan"]
+    assert admin["cameras"][1] == {"id": "rumah-depan", "name": "Rumah depan", "today": 1, "week": 1, "daily": [0, 0, 0, 0, 0, 0, 1]}
+
+
 def test_summary_not_connected(tmp_path):
     app = create_app(Settings(data_dir=tmp_path), env=ENV, start_background=False, clock=lambda: NOW)
     with TestClient(app) as c:
-        assert c.get("/api/recordings/summary").json() == {"connected": False, "today": 0, "week": 0, "latest": []}
+        assert c.get("/api/recordings/summary").json() == {
+            "connected": False, "today": 0, "week": 0, "latest": [], "days": [], "cameras": [],
+        }
 
 
 def test_admin_status_lists_unmapped_topics(env):

@@ -4,8 +4,9 @@ import { Link } from 'react-router'
 import { LabelBadge } from '../../../components/LabelBadge'
 import { LazyThumb } from '../../../components/LazyThumb'
 import { getRecordingSummary, timeIn, type RecordingSummary } from '../../../lib/recordings'
+import { GrafikKejadian } from './GrafikKejadian'
 
-/** Jumlah kejadian dan foto terbaru dari rekaman Telegram. Tidak tampil sebelum rekaman tersambung. */
+/** Jumlah kejadian, grafik 7 hari, dan foto terbaru dari rekaman. Tidak tampil sebelum rekaman tersambung. */
 export function RekamanRingkas({ timeZone }: { timeZone: string }) {
   const [summary, setSummary] = useState<RecordingSummary | null>(null)
 
@@ -33,6 +34,7 @@ export function RekamanRingkas({ timeZone }: { timeZone: string }) {
           {summary.today} kejadian hari ini, {summary.week} dalam 7 hari terakhir
         </p>
       </div>
+      <GrafikKejadian days={summary.days ?? []} cameras={summary.cameras ?? []} />
       {summary.latest.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {summary.latest.map((item) => {

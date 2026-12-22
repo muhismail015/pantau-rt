@@ -94,6 +94,11 @@ const server = http.createServer(async (req, res) => {
     })
   }
   if (p === '/api/cameras' && m === 'GET') return send(res, 200, visible().map(publicCamera))
+  if (p === '/api/cameras/stats') {
+    // Satu kamera dibuat offline supaya kartu Offline/error tidak selalu nol.
+    const pub = cameras.filter((c) => c.isPublic).length
+    return send(res, 200, { total: cameras.length, public: pub, online: cameras.length - 1, offline: 1, unknown: 0 })
+  }
 
   const loc = p.match(/^\/api\/cameras\/([^/]+)\/location$/)
   if (loc && viewer?.role === 'admin') {
@@ -111,7 +116,15 @@ const server = http.createServer(async (req, res) => {
     const latest = visible().flatMap((c) => eventsFor(c.id, date).slice(0, 3).map((e) => ({
       cameraId: c.id, cameraName: c.name, at: e.at, label: e.label, thumb: e.thumb, date,
     }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6)
-    return send(res, 200, { connected: true, today: latest.length * 7, week: latest.length * 40, latest })
+    const days = Array.from({ length: 7 }, (_, i) =>
+      new Date(Date.parse(`${date}T00:00:00Z`) - (6 - i) * 86_400_000).toISOString().slice(0, 10))
+    const perCamera = visible().map((c) => {
+      const daily = days.map((d) => eventsFor(c.id, d).length)
+      return { id: c.id, name: c.name, today: daily[6], week: daily.reduce((a, b) => a + b, 0), daily }
+    })
+    const today = perCamera.reduce((a, c) => a + c.today, 0)
+    const week = perCamera.reduce((a, c) => a + c.week, 0)
+    return send(res, 200, { connected: true, today, week, latest, days, cameras: perCamera })
   }
   if (p === '/api/recordings/days') {
     const month = url.searchParams.get('month') ?? todayLocal().slice(0, 7)

@@ -25,7 +25,13 @@ export type RecordingSummary = {
   today: number
   week: number
   latest: { cameraId: string; cameraName: string; at: string; label: string | null; thumb: string | null; date: string }[]
+  /** Tujuh tanggal (YYYY-MM-DD), terlama dulu, berakhir hari ini. */
+  days: string[]
+  /** Hanya kamera yang boleh dilihat; daily sejajar dengan days. */
+  cameras: RecordingCameraCount[]
 }
+
+export type RecordingCameraCount = { id: string; name: string; today: number; week: number; daily: number[] }
 
 export type AdminRecordingTopic = { id: number; title: string; cameraId: string | null; cameraName: string | null; count: number }
 

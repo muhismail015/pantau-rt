@@ -35,6 +35,17 @@ def test_cameras_lists_only_public_without_urls(client):
     assert "SECRETPW" not in r.text and "rtsp" not in r.text
 
 
+def test_camera_stats_counts_every_camera_without_names(client):
+    status = client.app.state.status
+    assert client.get("/api/cameras/stats").json() == {"total": 2, "public": 1, "online": 0, "offline": 0, "unknown": 2}
+    status.get("musholla-depan")  # belum dicek tidak membuat entri
+    status._status["musholla-depan"] = type(status.get("x"))(online=True)
+    status._status["rumah-depan"] = type(status.get("x"))(online=False)
+    r = client.get("/api/cameras/stats")
+    assert r.json() == {"total": 2, "public": 1, "online": 1, "offline": 1, "unknown": 0}
+    assert "rumah" not in r.text.lower() and "musholla" not in r.text.lower()
+
+
 def test_auth_hook(client):
     ok = client.post("/api/mediamtx/auth", json={
         "action": "read", "path": "musholla-depan/sub", "protocol": "hls", "ip": "1.2.3.4", "user": "", "password": "",
