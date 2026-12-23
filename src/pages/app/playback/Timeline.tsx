@@ -1,6 +1,6 @@
 import { MagnifyingGlassMinus, MagnifyingGlassPlus } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { labelColor } from '../../../lib/labels'
+import { labelVars } from '../../../lib/labels'
 import { clock, indicesNear, nearestIndex, ZOOMS } from '../../../lib/timeline'
 
 type Props = {
@@ -133,12 +133,12 @@ export function Timeline({ seconds, labels, current, onPick, onCluster }: Props)
               <span
                 key={b.left}
                 data-bar={b.label ?? ''}
-                className={`absolute bottom-0 rounded-t-[1px] opacity-80 ${b.label === null ? 'bg-lampu' : ''}`}
+                className={`absolute bottom-0 rounded-t-[1px] opacity-80 ${b.label === null ? 'bg-lampu' : 'lbl-isi'}`}
                 style={{
                   left: `${b.left}%`,
                   width: `max(2px, ${b.width}%)`,
                   height: `${b.height}%`,
-                  ...(b.label !== null && { backgroundColor: labelColor(b.label || null) }),
+                  ...(b.label !== null && labelVars(b.label || null)),
                 }}
               />
             ))}

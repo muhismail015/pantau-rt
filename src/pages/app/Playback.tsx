@@ -224,7 +224,7 @@ export default function Playback() {
                   aria-pressed={on}
                   onClick={() => !on && go({ kamera: c.id })}
                   className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border px-3.5 text-sm font-semibold transition-colors active:translate-y-px ${
-                    on ? 'border-lampu bg-lampu text-malam' : 'border-garis text-teks hover:border-lampu hover:text-lampu'
+                    on ? 'border-lampu bg-lampu text-di-lampu' : 'border-garis text-teks hover:border-lampu hover:text-lampu'
                   }`}
                 >
                   <VideoCamera size={16} weight={on ? 'fill' : 'regular'} aria-hidden="true" className="shrink-0" />

@@ -21,4 +21,12 @@ describe('SuikaCredit', () => {
     img = screen.getByRole('img', { name: 'Suika Studio' })
     expect(img).toHaveAttribute('src', '/brand/suika-studio-dark.webp')
   })
+  it('varian tema memuat kedua logo; CSS menampilkan yang cocok dengan tema', () => {
+    const { container } = render(<SuikaCredit variant="tema" />)
+    const imgs = [...container.querySelectorAll('img')]
+    expect(imgs.map((i) => i.getAttribute('src'))).toEqual(['/brand/suika-studio-light.webp', '/brand/suika-studio-dark.webp'])
+    expect(imgs[0]).toHaveClass('hanya-terang')
+    expect(imgs[1]).toHaveClass('hanya-gelap')
+    expect(imgs.every((i) => i.getAttribute('alt') === 'Suika Studio')).toBe(true)
+  })
 })

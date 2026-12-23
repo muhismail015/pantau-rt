@@ -1,4 +1,4 @@
-import { Coffee, FilmStrip, GearSix, House, MapPin, SidebarSimple, SignOut, VideoCamera, type Icon } from '@phosphor-icons/react'
+import { Coffee, FilmStrip, GearSix, GlobeHemisphereEast, House, MapPin, Moon, SidebarSimple, SignOut, Sun, VideoCamera, type Icon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { Logo } from '../../components/Logo'
@@ -7,6 +7,7 @@ import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { SuikaCredit } from '../../components/SuikaCredit'
 import { SESSION_EXPIRED_EVENT } from '../../lib/api'
 import { signOut } from '../../lib/auth'
+import { useTema } from '../../lib/tema'
 import { useCameras, useConfig } from '../../lib/useApi'
 import { AccountMenu } from './AccountMenu'
 import { ConfirmDialog } from './kelola/ConfirmDialog'
@@ -48,6 +49,7 @@ export default function AppShell() {
   const cameras = useCameras()
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(readCollapsed)
+  const [tema, toggleTema] = useTema()
   const viewer = config.state === 'ready' ? config.data.viewer : null
   // Pengunjung publik melihat peta di Ringkasan; /app/peta tetap bisa dibuka dari tautan lama.
   const nav = !viewer ? NAV.filter((n) => n.to !== '/app/peta') : viewer.role === 'admin' ? [...NAV, ADMIN_NAV] : NAV
@@ -85,7 +87,7 @@ export default function AppShell() {
 
   return (
     <div
-      className={`min-h-dvh bg-malam text-teks [color-scheme:dark] md:grid md:transition-[grid-template-columns] md:duration-200 md:ease-out motion-reduce:transition-none ${
+      className={`min-h-dvh bg-malam text-teks md:grid md:transition-[grid-template-columns] md:duration-200 md:ease-out motion-reduce:transition-none ${
         collapsed ? 'md:grid-cols-[4.5rem_1fr]' : 'md:grid-cols-[13rem_1fr]'
       }`}
     >
@@ -103,15 +105,23 @@ export default function AppShell() {
             <SidebarSimple size={22} weight={collapsed ? 'regular' : 'fill'} aria-hidden="true" />
           </button>
           <Link to="/app" aria-label="Pantau RT, ke Ringkasan" className="rounded-sm">
-            <Logo variant="dark" withWordmark className="h-7 w-auto" />
+            <Logo variant="tema" withWordmark className="h-7 w-auto" />
           </Link>
         </div>
         <div className="flex min-w-0 items-center gap-2 text-sm">
+          <button
+            type="button"
+            onClick={toggleTema}
+            aria-label={tema === 'gelap' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
+            title={tema === 'gelap' ? 'Tema terang' : 'Tema gelap'}
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-teks-redup hover:bg-permukaan hover:text-teks"
+          >
+            {tema === 'gelap' ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
+          </button>
           {viewer ? (
             <AccountMenu username={viewer.username} role={viewer.role} onLogout={() => setConfirmExit('akun')} />
           ) : (
             <>
-              <span className="whitespace-nowrap rounded-md border border-garis px-2.5 py-1 text-teks-redup">Mode publik</span>
               <button type="button" onClick={() => setConfirmExit('publik')} className={`${exitClass} cursor-pointer`}>
                 <SignOut size={18} aria-hidden="true" />
                 <span className="max-[359px]:sr-only">Keluar</span>
@@ -153,7 +163,7 @@ export default function AppShell() {
         </ul>
 
         <SuikaCredit
-          variant="dark"
+          variant="tema"
           className={`mt-auto hidden w-52 shrink-0 border-t border-garis px-6 py-4 transition-[opacity,visibility] duration-200 motion-reduce:transition-none md:flex ${
             collapsed ? 'invisible opacity-0' : ''
           }`}
@@ -170,12 +180,23 @@ export default function AppShell() {
             action={{ label: 'Muat ulang', onClick: config.reload }}
           />
         )}
+        {config.state === 'ready' && !viewer && (
+          <p
+            role="note"
+            className="mb-4 flex w-fit max-w-full items-center gap-2 rounded-md border border-garis bg-permukaan px-3 py-1.5 text-sm text-teks-redup"
+          >
+            <GlobeHemisphereEast size={16} aria-hidden="true" className="shrink-0 text-lampu" />
+            <span>
+              <span className="font-semibold text-teks">Mode publik</span> · hanya kamera yang dibuka untuk umum
+            </span>
+          </p>
+        )}
         {config.state === 'ready' && <Outlet context={{ config: config.data, cameras } satisfies AppData} />}
         {/* Pengisi: halaman pendek pun footernya tetap di dasar. Logo Suika di desktop ada di sidebar. */}
         <div aria-hidden="true" className="grow" />
         <footer className="mt-10 flex flex-col items-center gap-4 pt-10 text-center md:border-t md:border-garis md:pt-4">
           <AuthorCredit />
-          <SuikaCredit variant="dark" className="items-center md:hidden" />
+          <SuikaCredit variant="tema" className="items-center md:hidden" />
         </footer>
       </main>
 

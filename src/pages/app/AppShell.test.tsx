@@ -55,6 +55,20 @@ describe('AppShell', () => {
     expect(screen.queryByRole('link', { name: 'Peta' })).toBeNull()
   })
 
+  it('mode publik tampil sebagai pemberitahuan di isi halaman, bukan di header', () => {
+    renderAt('/app')
+    expect(screen.getByRole('banner')).not.toHaveTextContent('Mode publik')
+    const note = screen.getByRole('note')
+    expect(note).toHaveTextContent('Mode publik')
+    expect(screen.getByRole('main')).toContainElement(note)
+  })
+
+  it('akun login tanpa pemberitahuan mode publik', () => {
+    useConfig.mockReturnValue({ state: 'ready', data: { entry: 'public', map: { lat: 0, lng: 0, zoom: 5 }, firebase: null, timezone: 'Asia/Jakarta', viewer: { username: 'ayah', role: 'user' } }, reload })
+    renderAt('/app')
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
   it('mode publik: Keluar minta konfirmasi dulu, Batal tetap di aplikasi', async () => {
     renderAt('/app')
     expect(screen.getByText('Mode publik')).toBeInTheDocument()
@@ -66,6 +80,26 @@ describe('AppShell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Keluar' }))
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keluar' }))
     expect(await screen.findByText('halaman awal')).toBeInTheDocument()
+  })
+
+  it('tema bawaan gelap; tombol mengganti ke terang dan pilihannya diingat', async () => {
+    renderAt('/app')
+    const html = document.documentElement
+    expect(html.dataset.tema).toBe('gelap')
+    await userEvent.click(screen.getByRole('button', { name: 'Ganti ke tema terang' }))
+    expect(html.dataset.tema).toBe('terang')
+    expect(localStorage.getItem('pantau.tema')).toBe('terang')
+    expect(screen.getByRole('button', { name: 'Ganti ke tema gelap' })).toBeInTheDocument()
+  })
+
+  it('tema tersimpan dipakai lagi, dan dilepas saat keluar dari aplikasi', async () => {
+    localStorage.setItem('pantau.tema', 'terang')
+    renderAt('/app')
+    expect(document.documentElement.dataset.tema).toBe('terang')
+    await userEvent.click(screen.getByRole('button', { name: 'Keluar' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keluar' }))
+    expect(await screen.findByText('halaman awal')).toBeInTheDocument()
+    expect(document.documentElement.dataset.tema).toBeUndefined()
   })
 
   it('config gagal menampilkan error dan muat ulang', async () => {

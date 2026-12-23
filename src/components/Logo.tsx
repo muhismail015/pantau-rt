@@ -1,15 +1,18 @@
 type Props = {
-  variant: 'light' | 'dark'
+  /** light: di latar terang. dark: di latar gelap. tema: ikut tema dashboard lewat variabel CSS (index.css). */
+  variant: 'light' | 'dark' | 'tema'
   withWordmark?: boolean
   className?: string
 }
 
 /** Sama dengan public/logo.svg dan public/favicon.svg (disetujui pemilik 2026-12-17). */
 export function Logo({ variant, withWordmark = false, className }: Props) {
-  const body = variant === 'light' ? '#2F4A3A' : '#F4EFE6'
-  const pupil = variant === 'light' ? '#2F4A3A' : '#121820'
-  const word = variant === 'light' ? '#2F4A3A' : '#E8E4DA'
-  const rt = variant === 'light' ? '#B4532A' : '#F2A93B'
+  const pick = (light: string, dark: string, cssVar: string) =>
+    variant === 'tema' ? `var(${cssVar})` : variant === 'light' ? light : dark
+  const body = pick('#2F4A3A', '#F4EFE6', '--logo-badan')
+  const pupil = pick('#2F4A3A', '#121820', '--logo-pupil')
+  const word = pick('#2F4A3A', '#E8E4DA', '--logo-teks')
+  const rt = pick('#B4532A', '#F2A93B', '--logo-rt')
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"

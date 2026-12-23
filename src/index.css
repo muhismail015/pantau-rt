@@ -22,10 +22,82 @@
   --color-teks: #e8e4da;
   --color-teks-redup: #a9b1bb;
   --color-lampu: #f2a93b;
+  --color-di-lampu: #121820; /* teks di atas latar lampu */
   --color-bahaya: #f08a7a;
 
   --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   --font-osd: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+/*
+ * Tema. Bawaan halaman: terang saja. "only" melarang browser (mis. Auto Dark di Chrome Android)
+ * memaksa halaman jadi gelap. Dashboard memasang data-tema; di tema gelap browser tahu halaman
+ * sudah gelap sendiri, jadi tidak ikut dibalik juga.
+ */
+:root {
+  color-scheme: only light;
+}
+
+:root[data-tema='gelap'] {
+  color-scheme: only dark;
+}
+
+/* Dashboard tema terang: kapur dari halaman depan, aksen lampu digelapkan supaya terbaca di latar terang. */
+:root[data-tema='terang'] {
+  --color-malam: #f4efe6;
+  --color-permukaan: #fffaf2;
+  --color-garis: #d9cfbf;
+  --color-teks: #1f2933;
+  --color-teks-redup: #59636f;
+  --color-lampu: #975400;
+  --color-di-lampu: #fffaf2;
+  --color-bahaya: #b42318;
+}
+
+/* Logo yang ikut tema (Logo variant="tema", SuikaCredit variant="tema"). Tanpa data-tema: versi terang. */
+:root {
+  --logo-badan: #2f4a3a;
+  --logo-pupil: #2f4a3a;
+  --logo-teks: #2f4a3a;
+  --logo-rt: #b4532a;
+}
+
+:root[data-tema='gelap'] {
+  --logo-badan: #f4efe6;
+  --logo-pupil: #121820;
+  --logo-teks: #e8e4da;
+  --logo-rt: #f2a93b;
+}
+
+:root[data-tema='gelap'] .hanya-terang,
+:root:not([data-tema='gelap']) .hanya-gelap {
+  display: none;
+}
+
+/* Warna label deteksi (lib/labels.ts): --lbl untuk tema gelap, --lbl-t untuk tema terang. */
+@layer components {
+  .lbl,
+  .lbl-tint,
+  .lbl-isi {
+    --c: var(--lbl);
+  }
+  :root[data-tema='terang'] :is(.lbl, .lbl-tint, .lbl-isi) {
+    --c: var(--lbl-t);
+  }
+  .lbl {
+    color: var(--c);
+    background-color: color-mix(in srgb, var(--c) 14%, transparent);
+    border-color: color-mix(in srgb, var(--c) 38%, transparent);
+  }
+  .lbl-tint {
+    color: var(--c);
+    background-color: color-mix(in srgb, var(--c) 10%, transparent);
+    border-color: color-mix(in srgb, var(--c) 38%, transparent);
+  }
+  .lbl-isi {
+    background-color: var(--c);
+    border-color: var(--c);
+  }
 }
 
 @layer base {

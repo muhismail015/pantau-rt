@@ -82,10 +82,7 @@ describe('Timeline', () => {
     )
     const bars = [...screen.getByTestId('garis-waktu').querySelectorAll<HTMLElement>('[data-bar]')]
     expect(bars.map((b) => b.dataset.bar)).toEqual(['car', 'person'])
-    const rgb = (hex: string) => {
-      const n = parseInt(hex.slice(1), 16)
-      return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
-    }
-    expect(bars[0].style.backgroundColor).toBe(rgb(labelColor('car')))
+    expect(bars[0].style.getPropertyValue('--lbl')).toBe(labelColor('car'))
+    expect(bars[0]).toHaveClass('lbl-isi')
   })
 })

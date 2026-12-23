@@ -82,7 +82,7 @@ function PerKamera({ cameras }: { cameras: RecordingCameraCount[] }) {
                 hari ini
               </span>
             </div>
-            <div aria-hidden="true" className="mt-1 h-2 rounded-sm bg-white/5">
+            <div aria-hidden="true" className="mt-1 h-2 rounded-sm bg-teks/5">
               <div
                 className={`h-full rounded-sm ${c.week > 0 ? "bg-lampu" : ""}`}
                 style={{

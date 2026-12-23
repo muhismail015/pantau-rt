@@ -14,4 +14,12 @@ describe('Logo', () => {
     render(<Logo variant="dark" />)
     expect(screen.getByRole('img', { name: 'Pantau RT' }).getAttribute('viewBox')).toBe('0 0 64 64')
   })
+
+  it('varian tema mengambil warna dari CSS sehingga ikut tema gelap/terang', () => {
+    render(<Logo variant="tema" withWordmark />)
+    const logo = screen.getByRole('img', { name: 'Pantau RT' })
+    expect(logo.querySelector('rect')).toHaveAttribute('fill', 'var(--logo-badan)')
+    expect(logo.querySelector('text')).toHaveAttribute('fill', 'var(--logo-teks)')
+    expect(logo.querySelector('tspan')).toHaveAttribute('fill', 'var(--logo-rt)')
+  })
 })

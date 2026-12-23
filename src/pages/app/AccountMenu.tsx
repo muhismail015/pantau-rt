@@ -47,7 +47,7 @@ export function AccountMenu({ username, role, onLogout }: Props) {
         <span
           aria-hidden="true"
           className={`flex size-9 items-center justify-center rounded-full border text-sm font-bold ${
-            open ? 'border-lampu bg-lampu text-malam' : 'border-garis bg-permukaan text-lampu hover:border-lampu'
+            open ? 'border-lampu bg-lampu text-di-lampu' : 'border-garis bg-permukaan text-lampu hover:border-lampu'
           }`}
         >
           {initial}

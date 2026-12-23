@@ -8,7 +8,9 @@ describe('LabelBadge', () => {
     render(<LabelBadge label="car" />)
     const badge = screen.getByText('mobil').closest('[data-label]') as HTMLElement
     expect(badge.dataset.label).toBe('car')
-    expect(badge.style.color).toBe(hexToRgb(labelColor('car')))
+    expect(badge.style.getPropertyValue('--lbl')).toBe(labelColor('car'))
+    expect(badge.style.getPropertyValue('--lbl-t')).toBe(labelColor('car', 'terang'))
+    expect(badge).toHaveClass('lbl')
     expect(badge.querySelector('svg')).not.toBeNull()
   })
 
@@ -23,10 +25,8 @@ describe('LabelBadge', () => {
     const colors = known.map((l) => labelColor(l))
     expect(new Set(colors).size).toBe(known.length)
     expect(colors).not.toContain(labelColor(null))
+    const terang = known.map((l) => labelColor(l, 'terang'))
+    expect(new Set(terang).size).toBe(known.length)
+    expect(terang).not.toEqual(colors)
   })
 })
-
-function hexToRgb(hex: string) {
-  const n = parseInt(hex.slice(1), 16)
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`
-}

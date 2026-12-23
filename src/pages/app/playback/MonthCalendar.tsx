@@ -85,10 +85,10 @@ export function MonthCalendar({ month, selected, today, marked, onSelect, onMont
               disabled={date > today}
               onClick={() => onSelect(date)}
               className={`flex min-h-14 min-w-12 shrink-0 snap-center cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md text-sm md:min-h-11 md:min-w-0 disabled:cursor-not-allowed disabled:opacity-35 ${
-                isSelected ? 'bg-lampu font-semibold text-malam' : 'text-teks hover:bg-malam disabled:hover:bg-transparent'
+                isSelected ? 'bg-lampu font-semibold text-di-lampu' : 'text-teks hover:bg-malam disabled:hover:bg-transparent'
               }`}
             >
-              <span className={`text-xs md:hidden ${isSelected ? 'text-malam' : 'text-teks-redup'}`}>{weekdayShort(date)}</span>
+              <span className={`text-xs md:hidden ${isSelected ? 'text-di-lampu' : 'text-teks-redup'}`}>{weekdayShort(date)}</span>
               <span className="font-osd">{Number(date.slice(8))}</span>
               <span className={`size-1 rounded-full ${hasRecords ? (isSelected ? 'bg-malam' : 'bg-lampu') : 'bg-transparent'}`} />
             </button>

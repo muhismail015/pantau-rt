@@ -1,4 +1,4 @@
-import { labelStyle, withAlpha } from '../../../lib/labels'
+import { labelStyle, labelVars } from '../../../lib/labels'
 import { labelFromKey, labelText } from '../../../lib/recordings'
 
 type Option = { key: string; count: number }
@@ -12,7 +12,7 @@ type Props = {
 
 const chip =
   'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border px-3 text-sm active:translate-y-px'
-const on = 'border-lampu bg-lampu font-semibold text-malam'
+const on = 'border-lampu bg-lampu font-semibold text-di-lampu'
 const off = 'border-garis text-teks hover:border-lampu'
 
 const name = (key: string) => {
@@ -35,23 +35,21 @@ export function LabelFilter({ options, selected, onChange }: Props) {
       </button>
       {options.map(({ key, count }) => {
         const pressed = selected.includes(key)
-        const { color, icon: IconC } = labelStyle(labelFromKey(key))
-        // Belum dipilih: tint tipis dan ikon berwarna. Dipilih: diisi penuh warna labelnya.
-        const style = pressed
-          ? { backgroundColor: color, borderColor: color }
-          : { color, backgroundColor: withAlpha(color, 0.1), borderColor: withAlpha(color, 0.38) }
+        const label = labelFromKey(key)
+        const { icon: IconC } = labelStyle(label)
         return (
           <button
             key={key}
             type="button"
             aria-pressed={pressed}
             onClick={() => toggle(key)}
-            style={style}
-            className={`${chip} ${pressed ? 'font-semibold text-malam' : 'hover:brightness-125'}`}
+            style={labelVars(label)}
+            // Belum dipilih: tint tipis dan ikon berwarna. Dipilih: diisi penuh warna labelnya.
+            className={`${chip} ${pressed ? 'lbl-isi font-semibold text-di-lampu' : 'lbl-tint hover:brightness-125'}`}
           >
             <IconC size={16} weight="bold" aria-hidden="true" />
             {name(key)}{' '}
-            <span className={`font-osd ${pressed ? 'text-malam/80' : 'opacity-75'}`}>{count}</span>
+            <span className={`font-osd ${pressed ? 'text-di-lampu/80' : 'opacity-75'}`}>{count}</span>
           </button>
         )
       })}

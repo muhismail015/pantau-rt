@@ -10,7 +10,7 @@ export function MediaBadge({ video, duration, className = '' }: Props) {
   return (
     <span
       data-media={video ? 'video' : 'photo'}
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-garis bg-white/5 px-1.5 py-0.5 text-xs font-medium leading-tight text-teks ${className}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-garis bg-teks/5 px-1.5 py-0.5 text-xs font-medium leading-tight text-teks ${className}`}
     >
       <IconC size={13} weight="bold" aria-hidden="true" className="shrink-0 text-teks-redup" />
       {text}

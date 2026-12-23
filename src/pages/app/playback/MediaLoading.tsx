@@ -38,7 +38,7 @@ export function MediaLoading({ kind, progress }: Props) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={s.overall}
-          className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"
+          className="mt-3 h-1.5 overflow-hidden rounded-full bg-teks/10"
         >
           <div className="h-full rounded-full bg-lampu transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${s.overall}%` }} />
         </div>

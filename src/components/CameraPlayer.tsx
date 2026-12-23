@@ -178,7 +178,7 @@ export function CameraPlayer({ camera, entry, autoPlay, onExpand, size = 'tile',
             type="button"
             onClick={play}
             aria-label={label}
-            className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-lampu text-malam shadow transition-transform hover:scale-105 active:scale-95"
+            className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-lampu text-di-lampu shadow transition-transform hover:scale-105 active:scale-95"
           >
             <Play size={22} weight="fill" />
           </button>
