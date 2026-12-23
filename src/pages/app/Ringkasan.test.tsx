@@ -157,6 +157,9 @@ describe('Ringkasan', () => {
     const lastRow = within(table).getAllByRole('row').at(-1)!
     expect(lastRow).toHaveTextContent('Total')
     expect(lastRow).toHaveTextContent('12')
+    // Tabel mengabaikan lebar 1px dari sr-only dan melebarkan halaman di HP; pembungkusnya yang disembunyikan.
+    expect(table).not.toHaveClass('sr-only')
+    expect(table.parentElement).toHaveClass('sr-only')
     expect(screen.getByRole('list', { name: 'Kejadian per hari, 7 hari' }).children).toHaveLength(7)
   })
 
