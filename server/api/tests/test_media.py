@@ -121,3 +121,64 @@ async def test_status_forgets_failed_download(tmp_path):
     with pytest.raises(MediaFetchError):
         await cache.path(3, "full", Fetcher(fail=True))
     assert cache.status(3, "full")["state"] == "idle"
+
+
+class Gated:
+    """Menulis separuh file, melapor ukurannya, lalu menunggu gerbang dibuka sebelum menulis sisanya."""
+
+    def __init__(self, fail=False):
+        self.gate = asyncio.Event()
+        self.fail = fail
+
+    async def __call__(self, message_id, variant, dest, progress):
+        dest.write_bytes(b"abcd")
+        progress(4, 8)
+        await self.gate.wait()
+        if self.fail:
+            raise ConnectionError("putus")
+        with open(dest, "ab") as f:
+            f.write(b"efgh")
+
+
+async def _collect(gen):
+    return b"".join([chunk async for chunk in gen])
+
+
+async def test_stream_serves_bytes_before_download_finishes(tmp_path):
+    cache, fetch = MediaCache(tmp_path, 1000), Gated()
+    cache.start(1, "full", fetch)
+    assert await cache.wait_size(1, "full") == 8
+    assert await _collect(cache.stream(1, "full", 0, 3)) == b"abcd"
+    assert cache.status(1, "full")["state"] == "downloading"
+    reader = asyncio.create_task(_collect(cache.stream(1, "full", 2, 7)))
+    await asyncio.sleep(0.05)
+    assert not reader.done()  # menunggu byte yang belum datang
+    fetch.gate.set()
+    assert await reader == b"cdefgh"
+    assert (tmp_path / "1-full").read_bytes() == b"abcdefgh"
+
+
+async def test_wait_size_is_none_once_download_finished(tmp_path):
+    cache, fetch = MediaCache(tmp_path, 1000), Gated()
+    cache.start(2, "full", fetch)
+    fetch.gate.set()
+    await cache.path(2, "full", fetch)
+    assert await cache.wait_size(2, "full") is None
+
+
+async def test_stream_raises_when_download_fails(tmp_path):
+    cache, fetch = MediaCache(tmp_path, 1000), Gated(fail=True)
+    cache.start(3, "full", fetch)
+    await cache.wait_size(3, "full")
+    got = bytearray()
+
+    async def read():
+        async for chunk in cache.stream(3, "full", 0, 7):
+            got.extend(chunk)
+
+    reader = asyncio.create_task(read())
+    await asyncio.sleep(0.05)
+    fetch.gate.set()
+    with pytest.raises(MediaFetchError):
+        await reader
+    assert bytes(got) == b"abcd"

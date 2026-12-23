@@ -9,7 +9,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from pantau.access import can_view
 from pantau.cameras import Camera, CameraStore
@@ -30,6 +30,26 @@ DAYS_CACHE_MAX = 256
 
 def _iso(ts: float | None) -> str | None:
     return datetime.fromtimestamp(ts, UTC).isoformat() if ts is not None else None
+
+
+_RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
+
+
+def _byte_range(header: str | None, total: int) -> tuple[int, int] | None | bool:
+    """(awal, akhir) inklusif; None = tanpa Range (seluruh file); False = di luar ukuran file."""
+    if not header:
+        return None
+    m = _RANGE.match(header.strip())
+    if m is None or (not m.group(1) and not m.group(2)):
+        return None
+    if not m.group(1):  # bytes=-N: N byte terakhir
+        n = int(m.group(2))
+        return (max(total - n, 0), total - 1) if n > 0 else False
+    first = int(m.group(1))
+    last = min(int(m.group(2)), total - 1) if m.group(2) else total - 1
+    if first >= total or first > last:
+        return False
+    return first, last
 
 
 def _not_found() -> JSONResponse:
@@ -179,7 +199,7 @@ def recordings_router(
         return {"camera": cam.id, "month": month, "days": days}
 
     @router.get("/api/recordings/media/{message_id}")
-    async def media(message_id: int, v: str = "full", c: str = "", exp: str = "", sig: str = "") -> Response:
+    async def media(request: Request, message_id: int, v: str = "full", c: str = "", exp: str = "", sig: str = "") -> Response:
         chat_id = scanner.chat_id
         if not secret or chat_id is None or not verify_recording(chat_id, c, message_id, exp, sig, secret, clock()):
             return _not_found()
@@ -197,11 +217,39 @@ def recordings_router(
                 raise ConnectionError("Penyimpanan rekaman belum tersambung")
             await source.download(mid, var, dest, progress)
 
+        if rec.kind == "video" and not (cache.root / f"{message_id}-{variant}").is_file():
+            # Putar sambil mengunduh: kirim byte yang sudah tiba tanpa menunggu file selesai.
+            # Bila info durasi video ada di akhir file, browser meminta bagian akhir dan menunggu seperti biasa.
+            cache.start(message_id, variant, fetch)
+            total = await cache.wait_size(message_id, variant)
+            if total is not None:
+                return _growing_response(message_id, variant, total, request.headers.get("range"))
+
         try:
             path = await cache.path(message_id, variant, fetch)
         except MediaFetchError:
             return JSONResponse({"detail": "Gagal mengambil dari penyimpanan, coba lagi"}, status_code=502)
         return FileResponse(path, media_type=_MEDIA_TYPES[rec.kind], headers={"Cache-Control": "private, max-age=3600"})
+
+    def _growing_response(message_id: int, variant: Variant, total: int, range_header: str | None) -> Response:
+        span = _byte_range(range_header, total)
+        if span is False:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{total}"})
+        first, last = span if isinstance(span, tuple) else (0, total - 1)
+        headers = {
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(last - first + 1),
+            # File belum utuh: jangan disimpan browser atau proxy, permintaan berikutnya dilayani dari cache server.
+            "Cache-Control": "no-store",
+        }
+        if isinstance(span, tuple):
+            headers["Content-Range"] = f"bytes {first}-{last}/{total}"
+        return StreamingResponse(
+            cache.stream(message_id, variant, first, last),
+            status_code=206 if isinstance(span, tuple) else 200,
+            media_type=_MEDIA_TYPES["video"],
+            headers=headers,
+        )
 
     @router.get("/api/recordings/media/{message_id}/progress")
     def media_progress(message_id: int, v: str = "full", c: str = "", exp: str = "", sig: str = "") -> Response:

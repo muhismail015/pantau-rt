@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import shutil
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -13,9 +13,23 @@ Variant = Literal["full", "thumb"]
 Progress = Callable[[int, int], None]  # (byte diterima, total byte)
 Fetch = Callable[[int, Variant, Path, Progress], Awaitable[None]]  # menulis file lengkap ke path yang diberikan
 
+CHUNK = 64 * 1024
+POLL_S = 0.05
+
 
 class MediaFetchError(Exception):
     pass
+
+
+async def _replace(src: Path, dst: Path) -> None:
+    # Di Windows (tes lokal) nama file tak bisa diganti selagi pembaca stream membukanya sesaat.
+    for _ in range(40):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            await asyncio.sleep(POLL_S / 2)
+    os.replace(src, dst)
 
 
 class MediaCache:
@@ -39,13 +53,55 @@ class MediaCache:
         if final.is_file():
             os.utime(final)
             return final
-        # Satu unduhan per file, sebagai task tersendiri: penonton yang menutup dialog
-        # tidak membatalkan unduhan yang juga ditunggu penonton lain.
+        return await asyncio.shield(self.start(message_id, variant, fetch))
+
+    def start(self, message_id: int, variant: Variant, fetch: Fetch) -> asyncio.Task[Path]:
+        """Mulai unduhan (bila belum berjalan) tanpa menunggunya.
+
+        Satu unduhan per file, sebagai task tersendiri: penonton yang menutup dialog
+        tidak membatalkan unduhan yang juga ditunggu penonton lain.
+        """
+        name = f"{message_id}-{variant}"
         task = self._pending.get(name)
         if task is None:
-            task = asyncio.create_task(self._run(name, message_id, variant, final, fetch))
+            task = asyncio.create_task(self._run(name, message_id, variant, self.root / name, fetch))
             self._pending[name] = task
-        return await asyncio.shield(task)
+        return task
+
+    async def wait_size(self, message_id: int, variant: Variant) -> int | None:
+        """Ukuran file yang sedang diunduh, begitu sumbernya memberi tahu; None bila unduhan sudah berakhir."""
+        name = f"{message_id}-{variant}"
+        while name in self._pending:
+            got = self._progress.get(name)
+            if got is not None and got[1] > 0:
+                return got[1]
+            await asyncio.sleep(POLL_S)
+        return None
+
+    async def stream(self, message_id: int, variant: Variant, first: int, last: int) -> AsyncIterator[bytes]:
+        """Byte first..last (inklusif) dari file yang mungkin masih diunduh: menunggu byte yang belum datang.
+
+        Unduhan menulis berurutan ke .part lalu mengganti namanya, jadi baca .part selama ada, lalu file jadinya.
+        """
+        name = f"{message_id}-{variant}"
+        final = self.root / name
+        part = final.with_name(name + ".part")
+        pos = first
+        while pos <= last:
+            src = final if final.is_file() else part
+            try:
+                with open(src, "rb") as f:
+                    f.seek(pos)
+                    data = f.read(min(CHUNK, last - pos + 1))
+            except FileNotFoundError:
+                data = b""
+            if data:
+                pos += len(data)
+                yield data
+                continue
+            if name not in self._pending and not final.is_file():
+                raise MediaFetchError("unduhan berhenti")
+            await asyncio.sleep(POLL_S)
 
     def status(self, message_id: int, variant: Variant) -> dict[str, Any]:
         """Keadaan unduhan untuk tampilan memuat. Tidak memicu unduhan."""
@@ -81,7 +137,7 @@ class MediaCache:
             self._progress[name] = (0, 0)
             try:
                 await fetch(message_id, variant, part, report)
-                os.replace(part, final)
+                await _replace(part, final)
             except BaseException:
                 part.unlink(missing_ok=True)
                 raise

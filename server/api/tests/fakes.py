@@ -107,6 +107,8 @@ class FakeSource:
         self.downloads: list[tuple[int, str]] = []
         self.content = b"isi-media"
         self.download_error: Exception | None = None
+        # Bila diisi (threading.Event), unduhan berhenti di tengah sampai event di-set: untuk tes putar sambil unduh.
+        self.hold = None
         self._new = None
         self._deleted = None
 
@@ -149,6 +151,17 @@ class FakeSource:
         self.downloads.append((message_id, variant))
         if self.download_error is not None:
             raise self.download_error
+        if self.hold is not None:
+            half = len(self.content) // 2
+            with open(dest, "wb") as f:
+                f.write(self.content[:half])
+            if progress is not None:
+                progress(half, len(self.content))
+            while not self.hold.is_set():
+                await asyncio.sleep(0.01)
+            with open(dest, "ab") as f:
+                f.write(self.content[half:])
+            return
         if progress is not None:
             progress(len(self.content), len(self.content))
         dest.write_bytes(self.content)

@@ -280,3 +280,50 @@ def test_days_hidden_camera_and_bad_month(env):
     env.app.state.store.update("musholla-depan", CameraPatch(telegram_topic=None))
     r = env.get("/api/recordings/days", params={"camera": "musholla-depan", "month": "2026-12"})
     assert r.json()["days"] == []
+
+
+def _video_url(env):
+    events = env.get("/api/recordings", params={"camera": "musholla-depan", "date": "2026-12-17"}).json()["events"]
+    return next(e["video"] for e in events if e["video"])
+
+
+def test_video_plays_while_still_downloading(env):
+    import threading
+
+    source = env.app.state.scanner.source
+    source.content, source.hold = b"0123456789", threading.Event()
+    url = _video_url(env)
+    r = env.get(url, headers={"Range": "bytes=0-4"})
+    assert r.status_code == 206 and r.content == b"01234"
+    assert r.headers["content-range"] == "bytes 0-4/10"
+    assert r.headers["accept-ranges"] == "bytes" and r.headers["content-type"] == "video/mp4"
+    assert env.get(url.replace("/media/2?", "/media/2/progress?")).json()["state"] == "downloading"
+    source.hold.set()
+    full = env.get(url)
+    assert full.status_code == 200 and full.content == b"0123456789"
+    assert source.downloads == [(2, "full")]
+
+
+def test_video_range_beyond_end_is_416(env):
+    import threading
+
+    source = env.app.state.scanner.source
+    source.content, source.hold = b"0123456789", threading.Event()
+    r = env.get(_video_url(env), headers={"Range": "bytes=10-"})
+    assert r.status_code == 416 and r.headers["content-range"] == "bytes */10"
+    source.hold.set()
+
+
+@pytest.mark.parametrize(("header", "expected"), [
+    (None, None),
+    ("bytes=0-", (0, 9)),
+    ("bytes=2-4", (2, 4)),
+    ("bytes=5-99", (5, 9)),
+    ("bytes=-3", (7, 9)),
+    ("bytes=10-", False),
+    ("bytes=4-2", False),
+    ("items=0-1", None),
+])
+def test_byte_range(header, expected):
+    from pantau.recordings_api import _byte_range
+    assert _byte_range(header, 10) == expected
