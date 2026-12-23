@@ -1,4 +1,4 @@
-import { CornersOut, DownloadSimple, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
+import { CornersOut, DownloadSimple, ImageSquare, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { LabelBadge } from '../../../components/LabelBadge'
 import { MediaBadge } from '../../../components/MediaBadge'
@@ -160,6 +160,7 @@ export function Player(props: Props) {
   const failed = failedSrc === src
   const time = timeIn(event.at, tz)
   const current = event
+  const isPhoto = !event.video
 
   function download() {
     const at = new Date(current.at)
@@ -187,6 +188,15 @@ export function Player(props: Props) {
         <div className="pointer-events-none absolute right-1.5 top-1.5 max-w-[calc(100%-0.75rem)]">
           <OsdLabel name={cameraName} time={new Date(event.at)} />
         </div>
+        {isPhoto && (
+          <span
+            data-stage-tag="photo"
+            className="pointer-events-none absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-sm bg-black/70 px-1.5 py-0.5 text-xs font-semibold text-white"
+          >
+            <ImageSquare size={13} weight="bold" aria-hidden="true" />
+            Foto
+          </span>
+        )}
         {failed && (
           <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 px-4 text-center">
             <p className="text-base font-semibold text-white">
@@ -220,14 +230,16 @@ export function Player(props: Props) {
           <button type="button" aria-label="Kejadian sebelumnya" disabled={!hasPrev} onClick={onPrev} className={ctrl}>
             <SkipBack size={18} weight="fill" aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            aria-label={playing ? 'Jeda' : 'Putar'}
-            onClick={onTogglePlay}
-            className={`${ctrl} border-lampu text-lampu`}
-          >
-            {playing ? <Pause size={18} weight="fill" aria-hidden="true" /> : <Play size={18} weight="fill" aria-hidden="true" />}
-          </button>
+          {!isPhoto && (
+            <button
+              type="button"
+              aria-label={playing ? 'Jeda' : 'Putar'}
+              onClick={onTogglePlay}
+              className={`${ctrl} border-lampu text-lampu`}
+            >
+              {playing ? <Pause size={18} weight="fill" aria-hidden="true" /> : <Play size={18} weight="fill" aria-hidden="true" />}
+            </button>
+          )}
           <button type="button" aria-label="Kejadian berikutnya" disabled={!hasNext} onClick={onNext} className={ctrl}>
             <SkipForward size={18} weight="fill" aria-hidden="true" />
           </button>

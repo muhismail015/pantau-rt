@@ -72,6 +72,19 @@ describe('Player', () => {
     expect(view.container.querySelector('[data-media="photo"]')).toHaveTextContent('Foto')
   })
 
+  it('foto diberi tanda Foto di layar pemutar dan tanpa tombol putar', () => {
+    const { view } = setup(photo, false)
+    expect(view.container.querySelector('[data-stage-tag="photo"]')).toHaveTextContent('Foto')
+    expect(screen.queryByRole('button', { name: 'Putar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Jeda' })).toBeNull()
+  })
+
+  it('video tidak diberi tanda foto dan tetap punya tombol putar', () => {
+    const { view } = setup(video, false)
+    expect(view.container.querySelector('[data-stage-tag]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Putar' })).toBeInTheDocument()
+  })
+
   it('video yang sedang diputar menampilkan status memuat sampai siap', () => {
     const { view } = setup(video, true)
     expect(screen.getByRole('status')).toHaveTextContent('Mengambil video dari server penyimpanan')
